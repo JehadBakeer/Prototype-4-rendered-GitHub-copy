@@ -1,0 +1,650 @@
+/* The live site's own styles (Prototype 4 (live), homes/wareef-a28/index.html), copied again 2026-12-04 with the liquid glass theme and the minimap bottom left. Copy again if the live site's look changes. */
+
+/* Layout: one full-screen 3D stage. Every state of the journey floats its own interface over it. */
+:root {
+  --ink: #0c1a17;
+  --ink-raised: #15302a;
+  --bone: #f3ede1;
+  --dim: #b3bfb3;
+  --line: rgba(243, 237, 225, 0.2);
+  --sand: #e6bd7c;
+  --sand-ink: #2b1f10;
+  --display: "Reem Kufi", "Readex Pro", "Segoe UI", system-ui, sans-serif;
+  --body: "Readex Pro", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: var(--ink); color: var(--bone); font-family: var(--body); font-size: 14px; font-weight: 300; line-height: 1.5; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.app { position: relative; height: 100%; overflow: hidden; }
+.stage { position: absolute; inset: 0; }
+#view { display: block; width: 100%; height: 100%; touch-action: none; }
+.veil { position: absolute; inset: 0; background: var(--ink); opacity: 0; pointer-events: none; transition: opacity 140ms ease; z-index: 3; }
+.veil.on { opacity: 1; }
+.fade-still { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; transform-origin: 0 0; will-change: opacity, transform; }
+.loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; background: var(--ink); z-index: 9; }
+.loading p { margin: 0; font-size: 13px; }
+.load-track { width: 220px; height: 3px; background: rgba(243, 237, 225, 0.2); }
+.load-fill { width: 100%; height: 100%; background: var(--sand); transform: scaleX(0); transform-origin: left; }
+.error { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; background: var(--ink); text-align: center; z-index: 9; }
+
+.topbar { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 18px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); background: linear-gradient(to bottom, rgba(12, 26, 23, 0.55), rgba(12, 26, 23, 0)); z-index: 6; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
+.brand svg { flex: none; width: 28px; height: 28px; }
+.wordmark { font-family: var(--display); font-size: 16px; font-weight: 600; letter-spacing: 0.14em; white-space: nowrap; }
+.place { padding-left: 10px; border-left: 1px solid var(--line); color: var(--dim); font-size: 12px; white-space: nowrap; }
+.nav { display: flex; align-items: center; gap: 22px; }
+.nav button { padding: 0; border: 0; background: none; font-size: 13px; white-space: nowrap; }
+.nav button:hover { color: var(--sand); }
+.nav .cta { padding: 6px 14px; border: 1px solid rgba(243, 237, 225, 0.35); border-radius: 2px; background: none; color: inherit; font-weight: 400; }
+.nav .cta:hover { border-color: var(--sand); background: none; color: var(--sand); }
+
+.tip { position: absolute; left: 0; top: 0; display: flex; gap: 14px; padding: 12px 16px; background: var(--ink); pointer-events: none; z-index: 4; }
+.tip-floor { display: flex; flex-direction: column; align-items: flex-start; }
+.tip-floor span { color: var(--dim); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; }
+.tip-floor b { font-family: var(--display); font-size: 30px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tip-body p { margin: 0; white-space: nowrap; }
+.tip-name { font-family: var(--display); font-size: 16px; font-weight: 600; }
+.tip-meta { color: var(--dim); font-size: 12px; }
+.tip-status { display: inline-block; margin-top: 5px !important; padding: 1px 7px; border: 1px solid var(--sand); color: var(--sand); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+.leader { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+.leader line { stroke: var(--sand); stroke-width: 1; }
+
+.floor-index { position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); top: 50%; display: grid; gap: 2px; transform: translateY(-50%); z-index: 4; }
+.floor-index button { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px 6px 0; border: 0; background: none; text-align: left; }
+.floor-index b { font-family: var(--display); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+/* The floors are the way into the plans from the street view, so their names always show. */
+.floor-index::before { content: 'Floor plans'; padding-bottom: 4px; color: var(--sand); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+.floor-index span { color: var(--dim); font-size: 12px; transition: color 160ms ease; }
+.floor-index button:hover b, .floor-index button:focus-visible b, .floor-index button.active b { color: var(--sand); }
+.floor-index button:hover span, .floor-index button:focus-visible span, .floor-index button.active span { color: var(--bone); }
+
+.prompt { position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); bottom: 20px; display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; letter-spacing: 0.04em; z-index: 4; }
+.prompt::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--sand); }
+.legal { position: absolute; right: max(24px, env(safe-area-inset-right, 0px)); bottom: 20px; margin: 0; color: var(--dim); font-size: 11px; z-index: 4; }
+
+.markers { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
+.marker { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; background: none; pointer-events: auto; white-space: nowrap; }
+.marker i { flex: none; width: 12px; height: 12px; border: 2px solid var(--bone); border-radius: 50%; background: var(--sand); }
+/* The name sits above its dot, not beside it, so it never covers a neighbouring dot (the lift's name hid the stair's); it shows only while pointed at, and is drawn over everything else. */
+.marker span { position: absolute; left: 6px; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 3px 10px; background: var(--ink); border: 1px solid rgba(243, 237, 225, 0.25); font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
+.marker:hover, .marker:focus-visible, .marker.active { z-index: 20; }
+.marker:hover span, .marker:focus-visible span, .marker.active span { opacity: 1; }
+/* A room with no stop: a smaller, hollow dot that opens still pictures. */
+.marker.photo i { width: 10px; height: 10px; background: rgba(12, 26, 23, 0.7); border-color: var(--sand); }
+.marker.minor { pointer-events: none; }
+.marker.minor i { display: none; }
+
+.unit { box-sizing: border-box; position: absolute; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; gap: 16px; width: 330px; padding-block: 84px 32px; padding-left: 8px; padding-right: max(32px, env(safe-area-inset-right, 0px)); overflow-y: auto; z-index: 4; }
+.unit > * { animation: rise 460ms ease both; }
+.unit > :nth-child(2) { animation-delay: 50ms; }
+.unit > :nth-child(3) { animation-delay: 100ms; }
+.unit > :nth-child(4) { animation-delay: 150ms; }
+.unit > :nth-child(5) { animation-delay: 200ms; }
+.unit > :nth-child(6) { animation-delay: 250ms; }
+.unit > :nth-child(7) { animation-delay: 300ms; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .unit > * { animation: none; } .veil { transition: none; } }
+.unit-tag { margin: 0; color: var(--sand); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+.unit h1 { margin: 0; font-family: var(--display); font-size: 34px; font-weight: 600; line-height: 1.1; text-wrap: balance; }
+.unit-stats { display: flex; gap: 26px; margin: 0; }
+.unit-stats div { display: flex; flex-direction: column; }
+.unit-stats dd { order: 0; margin: 0; font-family: var(--display); font-size: 20px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.unit-stats dt { order: 1; color: var(--dim); font-size: 11px; }
+.unit-price { margin: 0; color: var(--dim); font-size: 12px; }
+.unit-price b { margin-left: 6px; color: var(--bone); font-family: var(--display); font-size: 20px; font-weight: 500; }
+.unit-text { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.55; }
+.unit-rooms { margin: 0; padding: 0; list-style: none; }
+.unit-rooms li { border-top: 1px solid var(--line); }
+.unit-rooms li:last-child { border-bottom: 1px solid var(--line); }
+.unit-rooms button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 9px 2px; border: 0; background: none; text-align: left; }
+.unit-rooms button:hover, .unit-rooms button:focus-visible { color: var(--sand); }
+.unit-hint { margin: -6px 0 0; color: var(--dim); font-size: 12px; }
+.unit-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 12px; }
+/* The floor's side panel is gone (2026-11-06, owner): only the floor buttons (bottom left) and the actions (bottom right) stay, so the plan has the whole screen. */
+.unit { top: auto; left: auto; right: max(24px, env(safe-area-inset-right, 0px)); bottom: max(24px, env(safe-area-inset-bottom, 0px)); width: auto; padding: 0; justify-content: flex-end; overflow: visible; background: none; }
+.unit > :not(.unit-floors):not(.unit-actions) { display: none; }
+.unit .unit-actions { padding: 8px 14px; background: rgba(12, 26, 23, 0.72); border: 1px solid var(--line); }
+.link { padding: 0; border: 0; background: none; font-size: 13px; }
+.link:hover { color: var(--sand); }
+.solid { padding: 9px 14px; border: 0; border-radius: 2px; background: var(--sand); color: var(--sand-ink); font-weight: 500; font-size: 13px; }
+.solid:hover { background: #f2cf95; }
+
+.roombar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-block: 44px 20px; padding-left: max(24px, env(safe-area-inset-left, 0px)); padding-right: max(24px, env(safe-area-inset-right, 0px)); background: linear-gradient(to top, rgba(12, 26, 23, 0.65), rgba(12, 26, 23, 0)); z-index: 4; }
+.roombar-left { display: flex; align-items: flex-end; gap: 16px; min-width: 0; }
+.chip { padding: 6px 12px; border: 0; border-radius: 2px; background: var(--ink); font-size: 12px; white-space: nowrap; }
+.chip:hover { background: var(--ink-raised); }
+.chip[aria-current="true"] { background: var(--bone); color: var(--ink); font-weight: 400; }
+.roombar-left { flex: none; }
+.room-where { margin: 0; color: var(--sand); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+.room-name { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+.room-tabs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+
+.drawer { box-sizing: border-box; position: absolute; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 14px; width: 340px; padding-block: 78px 24px; padding-left: 20px; padding-right: max(20px, env(safe-area-inset-right, 0px)); overflow-y: auto; background: var(--ink); border-left: 1px solid var(--line); z-index: 5; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.drawer h2 { margin: 0; font-family: var(--display); font-size: 22px; font-weight: 600; }
+.drawer h3 { margin: 6px 0 0; color: var(--sand); font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+.field { display: grid; gap: 3px; font-size: 12px; color: var(--dim); }
+.field input, .field select, .field textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--ink-raised); color: var(--bone); font-size: 13px; }
+.field input[type="range"] { padding: 0; accent-color: var(--sand); }
+.field textarea { resize: vertical; min-height: 58px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.drop { display: grid; gap: 4px; padding: 20px 14px; border: 1px dashed var(--sand); border-radius: 2px; text-align: center; cursor: pointer; }
+.drop strong { font-weight: 400; font-size: 14px; }
+.drop span { color: var(--dim); font-size: 12px; }
+.drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.drop.over { background: var(--ink-raised); }
+.drop:focus-within { outline: 2px solid var(--sand); outline-offset: 2px; }
+.status { min-height: 1.5em; margin: 0; color: var(--sand); font-size: 12.5px; }
+.tools { display: grid; gap: 12px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ghost { padding: 6px 10px; border: 1px solid var(--line); border-radius: 2px; background: none; font-size: 12.5px; }
+.ghost:hover, .ghost[aria-pressed="true"] { border-color: var(--sand); color: var(--sand); }
+.room-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.room-list li { display: flex; gap: 6px; }
+.room-list input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--ink-raised); font-size: 13px; }
+
+dialog { width: min(420px, calc(100% - 32px)); box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 2px; background: var(--ink); color: var(--bone); }
+dialog::backdrop { background: rgba(12, 26, 23, 0.6); }
+dialog h2 { margin: 0 0 4px; font-family: var(--display); font-size: 24px; font-weight: 600; }
+dialog p { margin: 0 0 14px; color: var(--dim); font-size: 13px; }
+dialog form { display: grid; gap: 12px; }
+.unit-floors { position: fixed; left: max(24px, env(safe-area-inset-left, 0px)); bottom: max(24px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 1px; z-index: 6; }
+.unit-floors button { min-height: 38px; padding: 7px 18px; border: 1px solid var(--line); border-radius: 0; background: rgba(12, 26, 23, 0.72); color: var(--bone); font-size: 13px; }
+.unit-floors button:hover { border-color: var(--sand); color: var(--sand); }
+.unit-floors button[aria-pressed="true"] { border-color: var(--sand); background: var(--sand); color: var(--sand-ink); font-weight: 500; }
+.flight-skip { position: fixed; right: max(24px, env(safe-area-inset-right, 0px)); bottom: max(24px, env(safe-area-inset-bottom, 0px)); min-height: 38px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 2px; background: rgba(12, 26, 23, 0.72); color: var(--bone); font-size: 13px; z-index: 20; }
+.flight-skip:hover { border-color: var(--sand); color: var(--sand); }
+.visit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.visit-close { padding: 5px 10px; border: 1px solid var(--line); background: none; color: inherit; font-size: 12.5px; }
+.visit-close:hover { border-color: var(--sand); color: var(--sand); }
+.visit-result { display: grid; gap: 10px; }
+.visit-result:focus { outline: none; }
+.visit-summary { margin: 0; padding: 10px; background: var(--ink-raised); font: inherit; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
+.dialog-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+
+.cursor { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 1px solid var(--bone); border-radius: 50%; pointer-events: none; transition: width 160ms ease, height 160ms ease, margin 160ms ease, background-color 160ms ease; z-index: 8; }
+.cursor.hot { width: 42px; height: 42px; margin: -21px 0 0 -21px; background: rgba(230, 189, 124, 0.25); border-color: var(--sand); }
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, #view:focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
+
+@media (max-width: 900px) { .unit { width: 300px; } }
+.start-walk { position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); bottom: 48px; z-index: 4; }
+.sunbox { box-sizing: border-box; position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); top: 68px; width: max-content; padding: 6px 10px; background: rgba(12, 26, 23, 0.34); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: top 200ms ease, background-color 200ms ease; z-index: 5; }
+.sunbox.open { width: 252px; background: rgba(12, 26, 23, 0.62); }
+.sunbox:not(.open) #sun-phase { display: none; }
+.sun-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; text-align: left; }
+.sun-clock { display: flex; flex-direction: column; min-width: 0; }
+.sun-clock b { font-family: var(--display); font-size: 20px; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sun-clock span { color: var(--dim); font-size: 12px; }
+.sun-compass { flex: none; width: 30px; height: 30px; margin-left: auto; }
+.sun-body { display: grid; gap: 4px; margin-top: 6px; }
+.sun-dial { display: block; width: 100%; height: auto; overflow: visible; }
+.dial-horizon { stroke: var(--line); stroke-width: 1; }
+.dial-arc { fill: none; stroke: var(--sand); stroke-width: 1.5; opacity: 0.7; }
+.dial-sun { fill: var(--sand); stroke: var(--bone); stroke-width: 1.5; }
+.sun-body input[type="range"] { width: 100%; margin: 0; accent-color: var(--sand); }
+.sun-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sun-read { margin: 0; font-size: 12px; }
+.sun-body .ghost { padding: 3px 7px; font-size: 11.5px; }
+
+/* Inside a room the screen stays clear. Controls wait at the edges, and facts live on plaques in the 3D space. */
+.topbar, .roombar, .tour-controls, .room-tools { transition: opacity 200ms ease, transform 200ms ease, top 200ms ease, right 200ms ease; }
+.app[data-mode="room"] .topbar { background: none; }
+.app[data-mode="room"]:not(.show-top):not(.menu-open) .topbar { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+.app[data-mode="room"]:not(.show-dock):not(.menu-open) .roombar:not(:focus-within) { opacity: 0; transform: translateY(8px); pointer-events: none; }
+.app[data-mode="room"] .sunbox { top: 14px; }
+.app[data-mode="room"].show-top .sunbox, .app[data-mode="room"].menu-open .sunbox { top: 68px; }
+.room-tools { position: absolute; top: 14px; right: max(24px, env(safe-area-inset-right, 0px)); display: flex; gap: 6px; z-index: 5; }
+.room-tools button { padding: 6px 12px; border: 0; background: none; font-size: 12.5px; text-shadow: 0 1px 6px rgba(12, 26, 23, 0.7); }
+/* On the walk, everything but the house fades away until the mouse moves to an edge. */
+.app[data-mode="room"]:not(.show-top):not(.show-dock):not(.menu-open) .room-tools:not(:focus-within), .app[data-mode="room"]:not(.show-top):not(.menu-open) .sunbox:not(:focus-within) { opacity: 0; pointer-events: none; }
+.sunbox { transition: top 200ms ease, background-color 200ms ease, opacity 300ms ease; }
+.room-tools button:hover { color: var(--sand); }
+.app.menu-open .room-tools { top: 68px; }
+.app.show-top:not(.menu-open) .room-tools { opacity: 0; pointer-events: none; }
+.app.guide-open .room-tools { right: 366px; }
+.room-caption { position: absolute; left: 50%; bottom: 26px; width: min(560px, calc(100% - 48px)); margin: 0; font-size: 14px; font-weight: 300; letter-spacing: 0.02em; line-height: 1.4; text-align: center; text-shadow: 0 1px 8px rgba(12, 26, 23, 0.75); opacity: 0; transform: translate(-50%, 4px); transition: opacity 700ms ease, transform 700ms ease; pointer-events: none; z-index: 3; }
+.room-caption.on { opacity: 1; transform: translate(-50%, 0); }
+.room-caption b { display: block; font-family: var(--display); font-size: 21px; font-weight: 600; letter-spacing: 0; }
+.room-caption span { display: block; margin-top: 3px; font-size: 13.5px; opacity: 0.92; }
+.app.show-dock .room-caption, .app.menu-open .room-caption { opacity: 0; }
+/* In the film the tour bar's buttons stay on screen, so the room's name sits above them. */
+.app[data-mode="show"] .room-caption { bottom: 66px; }
+/* A floor or the garden gets a title as the walk reaches it, held for a few seconds like a title in a film. */
+.chapter { position: absolute; left: max(48px, env(safe-area-inset-left, 0px)); top: 30%; width: min(520px, calc(100% - 96px)); pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity 900ms ease, transform 900ms ease; text-shadow: 0 1px 12px rgba(12, 26, 23, 0.85); z-index: 3; }
+.chapter.on { opacity: 1; transform: none; }
+.app:not([data-mode="room"]):not([data-mode="show"]) .chapter, .app.menu-open .chapter { opacity: 0; }
+.chapter p { margin: 0; }
+.chapter .chapter-kicker { color: var(--sand); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+.chapter .chapter-title { margin-top: 6px; font-family: var(--display); font-size: 42px; font-weight: 600; line-height: 1.05; }
+.chapter .chapter-line { margin-top: 10px; max-width: 40ch; font-size: 14.5px; font-weight: 300; line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .chapter { transform: none; transition: opacity 200ms ease; } }
+.end-card { box-sizing: border-box; position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); bottom: 96px; display: grid; gap: 10px; width: min(380px, calc(100% - 48px)); padding: 18px 20px 16px; border: 1px solid var(--line); background: rgba(12, 26, 23, 0.86); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: panel-in 320ms ease both; z-index: 6; }
+.end-card[hidden] { display: none; }
+/* While the end card is up, it is the only thing asking for a click. */
+.app.ending .floor-index, .app.ending .start-walk, .app.ending .prompt { opacity: 0; pointer-events: none; }
+.end-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.end-kicker { margin: 0; color: var(--sand); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+.end-card h2 { margin: 0; font-family: var(--display); font-size: 28px; font-weight: 600; line-height: 1.1; }
+.end-line { margin: 0; color: var(--dim); font-size: 13.5px; line-height: 1.45; }
+.end-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.end-card .link { justify-self: start; margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .end-card { animation: none; } }
+
+.tourbar { position: absolute; inset: auto 0 0; z-index: 5; }
+.tour-track { position: relative; height: 2px; background: rgba(243, 237, 225, 0.12); }
+.tour-fill { position: absolute; inset: 0; background: rgba(243, 237, 225, 0.55); transform: scaleX(0); transform-origin: left; }
+.tour-stop { position: absolute; top: 50%; width: 3px; height: 3px; margin: -1.5px; padding: 0; border: 0; border-radius: 50%; background: rgba(243, 237, 225, 0.35); }
+.tour-stop.done { background: rgba(243, 237, 225, 0.6); }
+.tour-controls { position: absolute; right: max(24px, env(safe-area-inset-right, 0px)); bottom: 20px; display: flex; gap: 6px; }
+/* The ground floor tour's choices: a button on each doorway, and a row along the bottom for doors out of view (money-tour.js). */
+.tour-doors { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.tour-doors[hidden] { display: none; }
+/* The whole doorway is the button: pointed at, a soft gold fog fills it under a faint, blurred edge, like a floor lighting up in the house view (2026-11-06, owner: foggy, outlines not obvious). */
+.tour-fog { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.tour-way[hidden] { display: none; }
+/* The glow's screen blend is switched on only while a doorway is lit: blending over the 3D view costs the browser a full pass every frame. */
+.tour-way-fog { fill: var(--sand); fill-opacity: 0; filter: url(#tour-fog-blur); transition: fill-opacity 280ms ease-out; }
+.tour-way.is-hot .tour-way-fog { mix-blend-mode: screen; }
+.tour-way-edge { fill: none; stroke: var(--sand); stroke-width: 1; stroke-linejoin: round; opacity: 0; filter: url(#tour-edge-blur); transition: opacity 280ms ease-out; }
+.tour-way.is-hot .tour-way-fog { fill-opacity: 0.22; }
+.tour-way.is-hot .tour-way-edge { opacity: 0.35; }
+.tour-way.is-soon.is-hot .tour-way-fog { fill-opacity: 0.1; }
+.tour-way.is-soon.is-hot .tour-way-edge { opacity: 0.15; }
+/* No doorway: a shapeless cloud, thick in the middle and fading to nothing, with no edge. */
+.tour-way.is-soft .tour-way-fog { fill: url(#tour-fog-cloud); filter: url(#tour-cloud-blur); }
+.tour-way.is-soft.is-hot .tour-way-fog { fill-opacity: 0.5; }
+.tour-way.is-soft.is-soon.is-hot .tour-way-fog { fill-opacity: 0.3; }
+/* A touch screen has no pointer to hover with, so each doorway keeps a faint haze to be found by. */
+@media (hover: none) { .tour-way .tour-way-fog { fill-opacity: 0.07; } }
+/* Its label: small quiet text in a soft haze, no box; gold when the doorway is lit. */
+.tour-door { position: absolute; transform: translate(-50%, -50%); pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border: 0; background: radial-gradient(closest-side, rgba(12, 26, 23, 0.32), rgba(12, 26, 23, 0)); color: rgba(243, 237, 225, 0.78); font-size: 11px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 12px rgba(0, 0, 0, 0.3); white-space: nowrap; transition: color 200ms ease-out; }
+.tour-door::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--sand); opacity: 0.85; transition: box-shadow 260ms ease-out; }
+.tour-door.is-hot, .tour-door:hover, .tour-door:focus-visible { color: var(--sand); }
+.tour-door.is-hot::before, .tour-door:hover::before, .tour-door:focus-visible::before { box-shadow: 0 0 10px 3px rgba(230, 189, 124, 0.6); }
+.tour-door.is-soon { color: rgba(243, 237, 225, 0.5); }
+.tour-door.is-soon::before { background: rgba(243, 237, 225, 0.4); }
+.tour-doors-bottom { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 14px; pointer-events: none; }
+.tour-doors-bottom > * { pointer-events: auto; }
+.tour-doors-bottom .tour-door { position: static; transform: none; }
+.tour-doors-bottom .tour-door.is-behind::before { content: "\2190"; width: auto; height: auto; background: none; border-radius: 0; box-shadow: none; }
+.tour-doors-bottom .chip { padding: 8px 14px; background: radial-gradient(closest-side, rgba(12, 26, 23, 0.32), rgba(12, 26, 23, 0)); color: rgba(243, 237, 225, 0.78); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.tour-doors-bottom .chip:hover { background: radial-gradient(closest-side, rgba(12, 26, 23, 0.32), rgba(12, 26, 23, 0)); color: var(--sand); }
+.tour-door[hidden] { display: none; }
+/* A stop's button name: the plan's name box, over the dot, shown after half a second of the pointer on the button or its lit doorway, gone at once when it leaves (2026-11-27, owner). */
+.tour-door-name { position: absolute; left: 50%; bottom: calc(100% - 4px); transform: translateX(-50%); padding: 5px 10px; background: var(--hud-bg); border: 1px solid var(--hud-edge); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); color: var(--bone); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; text-shadow: none; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
+.tour-door:hover .tour-door-name, .tour-door:focus-visible .tour-door-name, .tour-door.is-hot .tour-door-name { opacity: 1; transition-delay: 500ms; }
+/* The stop's still pictures: a small strip bottom right, and one shown large over the live view. */
+.tour-views { position: absolute; right: 18px; bottom: 18px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: min(600px, 60vw); padding: 6px; background: rgba(12, 26, 23, 0.55); border-radius: 4px; z-index: 7; }
+.tour-views[hidden] { display: none; }
+.tour-views button { width: 88px; height: 50px; padding: 0; border: 1px solid rgba(243, 237, 225, 0.25); border-radius: 2px; background: none; overflow: hidden; opacity: 0.85; transition: opacity 160ms ease, border-color 160ms ease; }
+.tour-views button:hover, .tour-views button.is-on { opacity: 1; border-color: var(--sand); }
+.tour-views img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tour-still { position: absolute; inset: 0; display: grid; place-items: center; background: #0c1a17; z-index: 6; }
+.tour-still[hidden] { display: none; }
+.tour-still { container-type: size; }
+/* A room with no stop, opened from the floor plan: none of the plan's dots, names, panel or buttons over its pictures (2026-11-23, owner). */
+.app.inspecting .markers, .app.inspecting .unit, .app.inspecting .unit-floors, .app.inspecting .floor-index, .app.inspecting .tip, .app.inspecting .leader, .app.inspecting .hud-points, .app.inspecting .start-walk { display: none !important; }
+/* Full screen, edge to edge (2026-11-19, owner: "no side bars"): the pictures are taken in the screen's shape, and fill it (cover), so a picture taken before the window was resized is cropped a little rather than barred. */
+.tour-still-frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tour-still img { display: block; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+.tour-still-title { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); max-width: calc(100% - 32px); padding: 8px 16px; border: 1px solid rgba(243, 237, 225, 0.35); border-radius: 2px; background: rgba(12, 26, 23, 0.6); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; pointer-events: none; }
+.tour-still-title[hidden] { display: none; }
+.tour-still-back { position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); top: 24px; padding: 8px 16px; border: 1px solid rgba(243, 237, 225, 0.35); border-radius: 2px; background: rgba(12, 26, 23, 0.6); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; }
+.tour-still-back:hover { border-color: var(--sand); color: var(--sand); }
+@media (max-width: 640px) { .tour-views button { width: 64px; height: 36px; } }
+.app:not(.show-dock):not(.menu-open):not([data-mode="show"]) .tour-controls:not(:focus-within) { opacity: 0; pointer-events: none; }
+.walk-hint { position: absolute; left: 50%; bottom: 76px; width: max-content; max-width: calc(100% - 32px); margin: 0; font-size: 12.5px; text-align: center; text-shadow: 0 1px 8px rgba(12, 26, 23, 0.9); transform: translateX(-50%); pointer-events: none; z-index: 3; }
+
+.room-panel { box-sizing: border-box; position: absolute; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 12px; width: 350px; padding-block: 16px 0; padding-left: 18px; padding-right: max(18px, env(safe-area-inset-right, 0px)); overflow-y: auto; background: rgba(12, 26, 23, 0.92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: panel-in 220ms ease both; z-index: 7; }
+@keyframes panel-in { from { opacity: 0; transform: translateX(28px); } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(28px); } }
+@media (prefers-reduced-motion: reduce) { .room-panel { animation: none; } }
+.guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.guide-head h2 { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 600; line-height: 1.15; }
+.guide-where { margin: 2px 0 0; color: var(--sand); font-size: 12px; }
+.guide-list { display: grid; gap: 2px; padding-bottom: 16px; }
+.guide-list h3 { margin: 12px 0 2px; color: var(--sand); font-size: 11px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; }
+.guide-list h3:first-child { margin-top: 0; }
+.guide-row { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 10px; align-items: center; width: 100%; padding: 4px; border: 0; background: none; text-align: left; }
+.guide-row:hover { background: var(--ink-raised); }
+.guide-row img { display: block; width: 78px; aspect-ratio: 3 / 2; object-fit: cover; background: var(--ink-raised); }
+.guide-row span { display: grid; min-width: 0; }
+.guide-row b { font-size: 14px; font-weight: 400; }
+.guide-row small { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.guide-room { display: grid; gap: 12px; }
+.photo-main-button { display: block; width: 100%; padding: 0; border: 0; background: var(--ink-raised); cursor: zoom-in; }
+.photo-main-button img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.photo-thumbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.photo-thumb { padding: 0; border: 2px solid transparent; background: var(--ink-raised); }
+.photo-thumb img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.photo-thumb[aria-current="true"] { border-color: var(--sand); }
+img.waiting { opacity: 0.35; }
+.guide-note { margin: 0; color: var(--dim); font-size: 13px; line-height: 1.5; }
+.guide-facts { display: grid; gap: 7px; margin: 0; }
+.guide-facts div { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; }
+.guide-facts dt { color: var(--sand); font-size: 12px; }
+.guide-facts dd { margin: 0; font-size: 13px; font-weight: 400; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.guide-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-block: 10px 16px; background: var(--ink); }
+.app[data-mode="room"] .when-outside, .app:not([data-mode="room"]) .when-inside { display: none; }
+.guide-steps { display: flex; gap: 6px; }
+.photo-viewer { width: min(1120px, calc(100% - 32px)); max-width: none; padding: 10px; background: var(--ink); }
+.photo-viewer img { display: block; width: 100%; max-height: calc(100vh - 110px); object-fit: contain; }
+.viewer-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.viewer-bar p { margin: 0; color: var(--bone); font-size: 13px; }
+.viewer-keys { display: flex; gap: 6px; }
+
+.answers-list { display: grid; }
+.answer-topic { border-top: 1px solid var(--line); }
+.answer-topic:last-child { border-bottom: 1px solid var(--line); }
+.answer-topic summary { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 10px 2px; cursor: pointer; list-style: none; }
+.answer-topic summary::-webkit-details-marker { display: none; }
+.answer-topic summary:hover b, .answer-topic[open] summary b { color: var(--sand); }
+.answer-topic summary:focus-visible { outline: 2px solid var(--sand); outline-offset: 2px; }
+.answer-topic summary b { font-size: 14px; font-weight: 400; }
+.answer-topic summary small { flex: none; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.answer-topic dl { display: grid; gap: 2px; margin: 0; padding: 0 2px 12px; }
+.answer-topic dt { margin-top: 8px; font-size: 13px; font-weight: 400; line-height: 1.4; }
+.answer-topic dt:first-child { margin-top: 0; }
+.answer-topic dd { margin: 0; color: var(--bone); font-size: 13px; line-height: 1.45; opacity: 0.86; }
+.answer-topic dd.unanswered { color: var(--dim); font-size: 12px; opacity: 1; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 1100px) { .place { display: none; } }
+@media (max-width: 900px) { .nav .wide { display: none; } }
+@media (max-width: 460px) { .wordmark { display: none; } }
+@media (max-width: 640px) {
+  .topbar { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .place, .nav .wide { display: none; }
+  .nav { gap: 14px; }
+  .floor-index { top: auto; left: 0; right: 0; bottom: 44px; display: flex; justify-content: center; gap: 18px; transform: none; }
+  .floor-index span { display: none; }
+  .legal { display: none; }
+  .prompt { left: 0; right: 0; justify-content: center; bottom: 16px; }
+  .start-walk { left: 50%; bottom: 96px; transform: translateX(-50%); white-space: nowrap; }
+  .sunbox { left: 16px; top: 62px; }
+  .sunbox.open { width: min(252px, calc(100% - 32px)); }
+  .room-tools { right: 16px; }
+  .app.guide-open .room-tools { right: 16px; opacity: 0; pointer-events: none; }
+  .room-panel { top: auto; left: 0; width: auto; max-height: 76%; animation-name: sheet-in; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .room-caption { font-size: 15px; bottom: 24px; }
+  .walk-hint { bottom: 90px; }
+  .tour-controls { right: 16px; bottom: 170px; }
+  .unit { top: auto; left: 0; right: 0; width: auto; max-height: 56%; padding-block: 16px 18px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); justify-content: flex-start; background: var(--ink); }
+  .unit h1 { font-size: 26px; }
+  .roombar { flex-direction: column; align-items: stretch; }
+  .room-tabs { justify-content: flex-start; }
+  .drawer { width: auto; left: 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+}
+@media (hover: none), (pointer: coarse) { .cursor { display: none; } }
+
+/* The HUD (2026-11-19, owner: "simple and tactical ... a dot, when I hover on it it extends a line that leads to a corner of a box of text; the box has a see-through background with a gold outline, the background blurred; very minimalist, nothing that isn't needed at that point in time"). One look for every box: see-through, blurred behind, a fine gold edge, square corners. */
+:root { --hud-bg: rgba(12, 26, 23, 0.28); --hud-edge: rgba(230, 189, 124, 0.85); --hud-blur: blur(12px); }
+.hud { background: var(--hud-bg); border: 1px solid var(--hud-edge); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); }
+
+/* The tour's detail points. */
+.hud-points { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.hud-points[hidden] { display: none; }
+.hud-dot { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: auto; cursor: pointer; }
+/* A gold point with a dark ring, so it reads on any surface, and a fine gold ring round it that closes in when pointed at. */
+.hud-dot::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--sand); box-shadow: 0 0 0 2px rgba(12, 26, 23, 0.55), 0 0 10px 2px rgba(230, 189, 124, 0.45); }
+/* Pointed at, the fine ring closes in round the point: the first step of the opening, before the line draws out and the box opens (tour-points.js). */
+.hud-dot::after { content: ""; position: absolute; inset: 1px; border: 1px solid rgba(230, 189, 124, 0.55); border-radius: 50%; transform: scale(0.85); transition: border-color 100ms ease, transform 100ms ease; }
+.hud-dot:hover::after, .hud-dot:focus-visible::after, .hud-dot.is-open::after { border-color: var(--sand); transform: scale(1.12); }
+/* The place's own dot (the room or space the stop is in): a pale sea-glass teal, set apart from the gold of its furniture, windows and art; its line and box edge take the same colour. */
+:root { --hud-room: #8fd6c8; }
+.hud-dot.is-room::before { background: var(--hud-room); box-shadow: 0 0 0 2px rgba(12, 26, 23, 0.55), 0 0 10px 2px rgba(143, 214, 200, 0.5); }
+.hud-dot.is-room::after { border-color: rgba(143, 214, 200, 0.6); }
+.hud-dot.is-room:hover::after, .hud-dot.is-room:focus-visible::after, .hud-dot.is-room.is-open::after { border-color: var(--hud-room); }
+.hud-line.is-room polyline { stroke: var(--hud-room); }
+.hud-box.is-room { border-color: rgba(143, 214, 200, 0.85); }
+.hud-box.is-room .hud-title { color: var(--hud-room); }
+.hud-dot:focus-visible { outline: none; }
+.hud-dot[hidden] { display: none; }
+.hud-line { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.hud-line polyline { fill: none; stroke: var(--sand); stroke-width: 1; opacity: 0; }
+.hud-line.on polyline { opacity: 0.9; }
+/* The box comes in like fog spreading from the corner the line meets to the opposite corner (2026-11-19, owner: "like fog expanding from bottom left to top right"): a soft-edged mask, a wide feathered band, rolls out from that corner across the box, so the glass, its edge and then the text appear through it with no hard line. The corner it spreads from: bottom left (the box up and to the right of the dot, as usual), bottom right, top left or top right. */
+@property --fog { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+.hud-box { --at: 0% 100%; --fog: 0%; position: absolute; left: 0; top: 0; z-index: 2; box-sizing: border-box; width: max-content; max-width: 280px; padding: 9px 13px 10px; background: var(--hud-bg); border: 1px solid var(--hud-edge); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); pointer-events: none; opacity: 0;
+  -webkit-mask-image: radial-gradient(ellipse at var(--at), #000 calc(var(--fog) - 45%), rgba(0, 0, 0, 0.5) calc(var(--fog) - 20%), transparent var(--fog));
+  mask-image: radial-gradient(ellipse at var(--at), #000 calc(var(--fog) - 45%), rgba(0, 0, 0, 0.5) calc(var(--fog) - 20%), transparent var(--fog)); }
+.hud-box.at-bottom-right { --at: 100% 100%; }
+.hud-box.at-top-left { --at: 0% 0%; }
+.hud-box.at-top-right { --at: 100% 0%; }
+.hud-box.is-in { --fog: 150%; pointer-events: auto; opacity: 1; transition: --fog 380ms cubic-bezier(0.25, 0.6, 0.3, 1), opacity 80ms ease; }
+.hud-box > * { opacity: 0; }
+.hud-box.is-in > * { opacity: 1; transition: opacity 160ms ease 120ms; }
+.hud-box[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .hud-box.is-in, .hud-box.is-in > * { transition: none; } }
+.hud-title { margin: 0; color: var(--sand); font-size: 10.5px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; }
+.hud-text { margin: 4px 0 0; color: var(--bone); font-size: 12.5px; line-height: 1.45; text-shadow: 0 1px 4px rgba(12, 26, 23, 0.6); }
+
+/* Gone: the timed room names and notes, the big titles on the left and their subheadings, the time of day. */
+.room-caption, .chapter, .sunbox, .floor-index, .prompt, .legal { display: none !important; }
+/* The walkthrough's start, the one button in the house view's orbit, bottom middle, in the HUD's look. */
+.start-walk { left: 50%; bottom: max(28px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); padding: 9px 18px; border: 1px solid var(--hud-edge); border-radius: 0; background: var(--hud-bg); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); color: var(--sand); font-size: 11px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; white-space: nowrap; }
+.start-walk:hover { background: rgba(230, 189, 124, 0.16); }
+
+/* The top bar shows only while the pointer is near the top of the screen (or a key has moved into it). */
+.topbar { background: none; transition: opacity 200ms ease, transform 200ms ease; }
+.app:not(.show-top):not(.menu-open) .topbar:not(:focus-within) { opacity: 0; transform: translateY(-8px); pointer-events: none; }
+.topbar { justify-content: flex-end; }
+.nav { gap: 6px; }
+.nav button, .nav .cta { padding: 7px 14px; border: 1px solid transparent; border-radius: 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+.nav button:hover, .nav .cta { background: var(--hud-bg); border-color: var(--hud-edge); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); }
+.nav .cta { color: var(--sand); }
+
+/* The floor pointed at in the house view: the same dot, line and box. */
+.tip { gap: 12px; padding: 9px 13px 10px; background: var(--hud-bg); border: 1px solid var(--hud-edge); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); }
+.tip-floor b { font-size: 22px; font-weight: 500; color: var(--sand); }
+.tip-floor span { font-size: 9.5px; }
+.tip-name { font-family: var(--body); font-size: 10.5px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sand); }
+.tip-meta { color: var(--bone); font-size: 12.5px; }
+.tip-status { border-color: var(--hud-edge); }
+.leader polyline { fill: none; stroke: var(--sand); stroke-width: 1; opacity: 0.9; }
+.leader circle { fill: var(--sand); stroke: rgba(12, 26, 23, 0.45); stroke-width: 1; }
+
+/* The plan's room names, the floor buttons and the plan's actions. */
+.marker span { padding: 5px 10px; background: var(--hud-bg); border: 1px solid var(--hud-edge); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+.marker i { width: 8px; height: 8px; border: 0; box-shadow: 0 0 0 1px rgba(12, 26, 23, 0.45); }
+.marker.photo i { width: 8px; height: 8px; border: 1px solid var(--sand); background: rgba(12, 26, 23, 0.3); }
+/* The room's name box shows once the pointer has rested on it for half a second, and goes at once when it leaves (2026-11-27, owner). */
+.marker:hover span, .marker:focus-visible span, .marker.active span { transition-delay: 500ms; }
+/* The room-name boxes open from their middle out to their corners (2026-12-01, owner: "make the popup of the room titles animations that expand from the middle center to the corners"), after the half-second rest; they still go at once. Plan names and the tour's way names alike. */
+.marker span, .tour-door-name { clip-path: inset(50% 50% 50% 50%); transition: opacity 140ms ease, clip-path 0ms linear; }
+.marker:hover span, .marker:focus-visible span, .marker.active span,
+.tour-door:hover .tour-door-name, .tour-door:focus-visible .tour-door-name, .tour-door.is-hot .tour-door-name { clip-path: inset(0 0 0 0); transition: opacity 90ms ease 500ms, clip-path 280ms cubic-bezier(0.2, 0.7, 0.2, 1) 500ms; }
+.unit-floors { gap: 6px; }
+/* Back to the orbit, always on screen (2026-11-23, owner: "add a button that always shows that goes back to orbit"), in the top-left corner ("make the button in a corner"; it was on the left edge halfway down), which the top bar leaves empty; greyed while already in the orbit. */
+.to-orbit { position: absolute; left: max(18px, env(safe-area-inset-left, 0px)); top: max(18px, env(safe-area-inset-top, 0px)); padding: 7px 14px; border: 1px solid var(--hud-edge); border-radius: 0; background: var(--hud-bg); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); color: var(--sand); font-size: 11px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; z-index: 8; transition: opacity 200ms ease; }
+.to-orbit:hover { color: var(--bone); }
+.to-orbit[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.unit-floors button { min-height: 0; padding: 7px 14px; border: 1px solid transparent; background: var(--hud-bg); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+.unit-floors button:hover { border-color: var(--hud-edge); color: var(--bone); }
+.unit-floors button[aria-pressed="true"] { border-color: var(--hud-edge); background: var(--hud-bg); color: var(--sand); font-weight: 400; }
+.unit .unit-actions { gap: 6px; padding: 0; background: none; border: 0; }
+.unit-actions .link, .unit-actions .solid { padding: 7px 14px; border: 1px solid transparent; border-radius: 0; background: var(--hud-bg); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); color: var(--bone); font-size: 11px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; }
+.unit-actions .link:hover, .unit-actions .solid:hover { border-color: var(--hud-edge); color: var(--bone); }
+.unit-actions .solid { border-color: var(--hud-edge); color: var(--sand); }
+
+/* The stop's still pictures, the open picture and the skip button. */
+.tour-views { padding: 5px; background: var(--hud-bg); border: 1px solid rgba(230, 189, 124, 0.35); border-radius: 0; -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); }
+.tour-views button { border-radius: 0; }
+.tour-still-title, .tour-still-back { border-radius: 0; background: var(--hud-bg); border-color: var(--hud-edge); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); font-size: 11px; letter-spacing: 0.14em; }
+.tour-still-title { color: var(--sand); }
+.flight-skip { border-radius: 0; border-color: var(--hud-edge); background: var(--hud-bg); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+
+/* After the tour: only the ways on, in one box. */
+.end-card { gap: 10px; width: auto; padding: 12px; border-color: var(--hud-edge); background: var(--hud-bg); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); }
+.end-head { justify-content: flex-end; }
+.end-actions { margin: 0; }
+.end-card .solid, .end-card .ghost, .end-card .link, .end-card .visit-close { padding: 7px 14px; border: 1px solid transparent; border-radius: 0; background: none; color: var(--bone); font-size: 11px; font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; }
+.end-card .solid { border-color: var(--hud-edge); color: var(--sand); }
+.end-card .ghost:hover, .end-card .link:hover, .end-card .visit-close:hover { border-color: var(--hud-edge); }
+
+/* Every room's name stays on over its dot while the floor plan is up (2026-11-30, owner: "bring back the names for the floor plan"); at a stop they stay hidden. */
+.app[data-mode="floor"] .marker span { opacity: 1; clip-path: inset(0 0 0 0); transition-delay: 0ms; }
+.app[data-mode="floor"] .marker:hover span, .app[data-mode="floor"] .marker.active span { border-color: var(--sand); color: var(--sand); }
+
+/* One click on a room shows its card in the middle of the screen; a click on the card puts it away, its button goes in, and a double click on the room goes straight in (2026-11-30, owner). */
+.room-card { box-sizing: border-box; position: absolute; left: 50%; top: 50%; z-index: 30; display: grid; gap: 12px; width: min(440px, calc(100vw - 48px)); padding: 24px 26px 22px; transform: translate(-50%, -50%); overflow: hidden; border: 1px solid rgba(230, 189, 124, 0.75); border-radius: 20px; color: var(--bone); cursor: pointer; animation: card-in 220ms ease both; text-shadow: 0 1px 4px rgba(12, 26, 23, 0.8);
+  /* Liquid glass (2026-11-30, owner: "liquid glass like and keep the golden vision"): the plan shows through, blurred and brightened, under a thin warm tint, with a light rim along the top edge, a gold edge and a soft gold glow. */
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 42%, rgba(230, 189, 124, 0.08) 100%), rgba(12, 26, 23, 0.06);
+  -webkit-backdrop-filter: blur(12px) saturate(160%) brightness(0.78); backdrop-filter: blur(12px) saturate(160%) brightness(0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(230, 189, 124, 0.35), inset 0 0 24px rgba(255, 255, 255, 0.08), 0 0 0 1px rgba(12, 26, 23, 0.15), 0 18px 48px rgba(12, 26, 23, 0.35), 0 0 28px rgba(230, 189, 124, 0.18); }
+/* The glass's sheen: a soft highlight across the top that fades out halfway down. */
+.room-card::before { content: ""; position: absolute; inset: 0 0 55% 0; border-radius: 20px 20px 50% 50% / 20px 20px 30% 30%; background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0)); pointer-events: none; }
+.room-card > * { position: relative; }
+/* 80% of the screen (2026-11-30, owner: "make it way bigger so it covers 80"), with the type grown to match and the button kept at the foot. */
+.room-card { display: flex; flex-direction: column; gap: clamp(12px, 2.2vh, 26px); width: 80vw; height: 80vh; padding: clamp(28px, 6vh, 72px) clamp(28px, 5vw, 88px); border-radius: 36px; }
+.room-card::before { border-radius: 36px 36px 50% 50% / 36px 36px 30% 30%; }
+.room-card .room-card-tag { font-size: clamp(14px, 1.3vw, 19px); letter-spacing: 0.18em; }
+.room-card h2#room-card-name { font-size: clamp(44px, 5.4vw, 92px); }
+.room-card .room-card-size { font-size: clamp(21px, 2vw, 34px); }
+.room-card .room-card-note { max-width: 46ch; font-size: clamp(20px, 1.8vw, 31px); }
+.room-card .room-card-finish { gap: 10px 26px; font-size: clamp(18px, 1.45vw, 24px); }
+.room-card .room-card-foot { margin-top: auto; }
+.room-card .room-card-go { padding: 16px 34px; font-size: clamp(13px, 1vw, 16px); }
+.room-card .room-card-hint { font-size: clamp(15px, 1.2vw, 19px); }
+/* Text that stands off the glass (2026-11-30, owner: "make the text more clear with a contrasting color"): pure white for the words, bright gold for the labels, each with a dark halo so it reads over any part of the plan behind. */
+.room-card { --card-halo: 0 0 1px rgba(8, 18, 16, 0.9), 0 1px 2px rgba(8, 18, 16, 0.85), 0 0 12px rgba(8, 18, 16, 0.55); text-shadow: var(--card-halo); }
+.room-card h2#room-card-name { color: #ffffff; font-weight: 700; }
+.room-card .room-card-size, .room-card .room-card-note, .room-card .room-card-finish dd { color: #ffffff; font-weight: 400; }
+.room-card .room-card-tag, .room-card .room-card-finish dt { color: #ffd88f; font-weight: 600; }
+.room-card .room-card-hint { color: #ffe7bd; }
+.room-card .room-card-go { color: #0c1a17; text-shadow: none; font-weight: 600; }
+.room-card[hidden] { display: none; }
+@keyframes card-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } }
+@media (prefers-reduced-motion: reduce) { .room-card { animation: none; } }
+.room-card-tag { margin: 0; color: #f3cf92; font-weight: 500; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+.room-card h2 { margin: 0; font-family: var(--display); font-size: 30px; font-weight: 600; line-height: 1.1; }
+.room-card-size { margin: 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.room-card-size:empty { display: none; }
+.room-card-note { margin: 0; color: rgba(243, 237, 225, 0.92); font-size: 14px; line-height: 1.55; }
+.room-card-finish { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 13px; }
+.room-card-finish:empty { display: none; }
+.room-card-finish dt { color: rgba(243, 237, 225, 0.72); }
+.room-card-finish dd { margin: 0; }
+.room-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-top: 4px; }
+.room-card-go { padding: 10px 22px; border: 1px solid rgba(255, 255, 255, 0.55); border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 14px rgba(230, 189, 124, 0.35); text-shadow: none; background: var(--sand); color: var(--ink); font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+.room-card-go:hover, .room-card-go:focus-visible { background: var(--bone); border-color: var(--bone); outline: none; }
+.room-card-hint { margin: 0; color: rgba(243, 237, 225, 0.75); font-size: 12px; }
+
+/* Back to the orbit, made plainer (2026-11-30, owner: "make the orbit button more clear with a better location"): a labelled button with its own icon at the top middle, where the eye starts and nothing else sits, moved down while the top bar is showing; hidden while already in the orbit instead of greyed. */
+.to-orbit { left: 50%; top: max(18px, env(safe-area-inset-top, 0px)); display: inline-flex; align-items: center; gap: 9px; padding: 9px 18px 9px 14px; transform: translateX(-50%); border-color: var(--sand); background: rgba(12, 26, 23, 0.72); color: var(--bone); font-size: 12px; font-weight: 500; letter-spacing: 0.12em; transition: opacity 200ms ease, top 200ms ease; }
+.to-orbit svg { width: 18px; height: 18px; flex: none; color: var(--sand); }
+.to-orbit:hover, .to-orbit:focus-visible { background: var(--sand); color: var(--ink); outline: none; }
+.to-orbit:hover svg, .to-orbit:focus-visible svg { color: var(--ink); }
+.to-orbit[aria-disabled="true"] { opacity: 0; pointer-events: none; }
+.app.show-top .to-orbit, .app.menu-open .to-orbit { top: 72px; }
+/* The floor plan minimap, bottom left, small until the pointer is on it (2026-12-01, owner: "make it smaller when im not hovering over it and move it to the bottom left"): flat grey and gold, the gold dot and cone are where you stand and look. Hovering it grows it and lights up the rooms you can go to; a click goes there (js/minimap.js). */
+.minimap { position: absolute; left: 18px; bottom: 18px; z-index: 7; display: grid; gap: 6px; padding: 6px 6px 7px; background: rgba(12, 26, 23, 0.62); border: 1px solid rgba(230, 189, 124, 0.35); -webkit-backdrop-filter: var(--hud-blur); backdrop-filter: var(--hud-blur); transform-origin: 0% 100%; transition: transform 260ms cubic-bezier(.2,.7,.2,1), border-color 200ms ease, background 200ms ease, opacity 220ms ease; user-select: none; }
+.minimap[hidden] { display: none; }
+.minimap.is-open { transform: scale(2.1); border-color: var(--hud-edge); background: rgba(12, 26, 23, 0.78); }
+.minimap-floor { color: var(--sand); font-size: 8px; letter-spacing: 0.16em; text-transform: uppercase; text-align: center; line-height: 1; }
+.minimap-paper { position: relative; }
+.minimap-plan, .minimap-marks { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.minimap-marks { overflow: visible; }
+.minimap-here { fill: rgba(243, 237, 225, 0.07); stroke: rgba(243, 237, 225, 0.45); stroke-width: 0.12; stroke-dasharray: 0.35 0.25; }
+.minimap-target { cursor: pointer; outline: none; opacity: 0; transition: opacity 180ms ease; }
+.minimap-target rect { fill: rgba(230, 189, 124, 0.2); stroke: var(--sand); stroke-width: 0.14; transition: fill 140ms ease; }
+.minimap-target.is-stair rect { fill: rgba(12, 26, 23, 0.75); }
+.minimap-target text { fill: var(--sand); font-size: 1.5px; text-anchor: middle; font-family: var(--body); pointer-events: none; }
+.minimap.is-open .minimap-target { opacity: 1; }
+.minimap.is-moving .minimap-target, .minimap.is-moving .minimap-here { opacity: 0; pointer-events: none; }
+.minimap-target.is-hot rect { fill: rgba(230, 189, 124, 0.55); }
+.minimap-cone { pointer-events: none; }
+.minimap-me { pointer-events: none; }
+.minimap-dot { fill: var(--sand); stroke: #fff8ea; stroke-width: 0.1; }
+.minimap-pulse { fill: none; stroke: var(--sand); stroke-width: 0.06; }
+.minimap-label { position: absolute; left: 0; top: 0; padding: 2px 6px; transform: translate(-50%, -50%) scale(0.476); background: rgba(12, 26, 23, 0.82); border: 1px solid var(--hud-edge); color: var(--bone); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.minimap-label.on { opacity: 1; }
+/* LIQUID GLASS, the page's main theme (2026-12-01, owner: "remember the liquid glass theme and make it the main theme of the page"). The room card's glass (2026-11-30) now dresses every box and button: the house shows through, blurred and brightened under a thin warm tint, with a light rim along the top, a gold edge and a soft gold glow. Boxes get round corners, buttons become pills, words keep a dark halo so they read over any part of the view. One set of values here; change them to retune the whole page. */
+:root {
+  --glass-fill: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0) 52%), linear-gradient(150deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(230, 189, 124, 0.10) 100%), rgba(12, 26, 23, 0.20);
+  --glass-fill-deep: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 40%), linear-gradient(150deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.02) 45%, rgba(230, 189, 124, 0.08) 100%), rgba(12, 26, 23, 0.52);
+  --glass-fill-gold: linear-gradient(150deg, rgba(255, 236, 196, 0.42) 0%, rgba(230, 189, 124, 0.26) 55%, rgba(230, 189, 124, 0.34) 100%), rgba(12, 26, 23, 0.10);
+  --glass-blur: blur(14px) saturate(165%) brightness(0.8);
+  --glass-edge: rgba(230, 189, 124, 0.62);
+  --glass-edge-soft: rgba(255, 240, 214, 0.26);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1px 0 rgba(230, 189, 124, 0.3), inset 0 0 18px rgba(255, 255, 255, 0.06), 0 10px 30px rgba(8, 18, 16, 0.28), 0 0 22px rgba(230, 189, 124, 0.12);
+  --glass-rim-small: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1px 0 rgba(230, 189, 124, 0.25), 0 4px 14px rgba(8, 18, 16, 0.25);
+  --glass-glow: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(230, 189, 124, 0.4), 0 4px 16px rgba(8, 18, 16, 0.25), 0 0 18px rgba(230, 189, 124, 0.35);
+  --glass-halo: 0 0 1px rgba(8, 18, 16, 0.9), 0 1px 2px rgba(8, 18, 16, 0.8), 0 0 10px rgba(8, 18, 16, 0.45);
+  --glass-radius: 20px;
+  /* The HUD's own boxes follow the glass too. */
+  --hud-bg: var(--glass-fill);
+  --hud-edge: var(--glass-edge);
+  --hud-blur: var(--glass-blur);
+}
+
+/* Pills: every button that floats over the view. */
+.nav button, .nav .cta, .to-orbit, .start-walk, .unit-floors button, .unit-actions .link, .unit-actions .solid, .flight-skip, .tour-still-back, .tour-still-title, .room-tools button,
+.end-card .solid, .end-card .ghost, .end-card .link, .end-card .visit-close {
+  border: 1px solid var(--glass-edge-soft); border-radius: 999px; background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rim-small); color: var(--bone); text-shadow: var(--glass-halo);
+  transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease, opacity 200ms ease, top 200ms ease;
+}
+/* Pointed at: the glass warms to gold and glows. */
+.nav button:hover, .nav .cta:hover, .to-orbit:hover, .to-orbit:focus-visible, .start-walk:hover, .unit-floors button:hover, .unit-actions .link:hover, .unit-actions .solid:hover, .flight-skip:hover, .tour-still-back:hover, .room-tools button:hover,
+.end-card .solid:hover, .end-card .ghost:hover, .end-card .link:hover, .end-card .visit-close:hover {
+  border-color: var(--sand); background: var(--glass-fill-gold); box-shadow: var(--glass-glow); color: #ffffff;
+}
+/* The main way on in each place keeps a gold edge and gold words. */
+.nav .cta, .start-walk, .to-orbit, .unit-actions .solid, .end-card .solid, .tour-still-title { border-color: var(--glass-edge); color: #ffd88f; }
+.to-orbit svg { color: #ffd88f; }
+.to-orbit:hover svg, .to-orbit:focus-visible svg { color: #ffffff; }
+.to-orbit { padding: 10px 20px 10px 15px; }
+.start-walk { padding: 11px 24px; }
+/* The floor you are on: lit gold glass. */
+.unit-floors button[aria-pressed="true"] { border-color: var(--sand); background: var(--glass-fill-gold); box-shadow: var(--glass-glow); color: #ffffff; font-weight: 500; }
+.unit-floors { gap: 8px; }
+.unit .unit-actions { gap: 8px; }
+
+/* Boxes: the glass panel with its sheen. */
+.end-card, .tip, .tour-views, .minimap, .room-panel, .drawer, dialog {
+  border: 1px solid var(--glass-edge); border-radius: var(--glass-radius); background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-rim); text-shadow: var(--glass-halo);
+}
+/* The ones full of reading keep a deeper tint. */
+.room-panel, .drawer, dialog { background: var(--glass-fill-deep); }
+.room-panel, .drawer { border-radius: var(--glass-radius) 0 0 var(--glass-radius); border-right: 0; }
+.guide-actions { background: linear-gradient(to bottom, rgba(12, 26, 23, 0), rgba(12, 26, 23, 0.55) 40%); }
+.guide-row { border-radius: 10px; }
+.guide-row:hover { background: rgba(255, 255, 255, 0.08); }
+.guide-row img, .photo-main-button, .photo-main-button img, .photo-thumb, .photo-thumb img { border-radius: 10px; }
+.field input, .field select, .field textarea, .room-list input { border-radius: 10px; background: rgba(255, 255, 255, 0.06); border-color: var(--glass-edge-soft); }
+.ghost, .solid, .visit-close { border-radius: 999px; }
+.photo-viewer img { border-radius: 12px; }
+.visit-summary { border-radius: 10px; background: rgba(255, 255, 255, 0.06); }
+.end-card { padding: 14px; }
+.tip { border-radius: 16px; padding: 11px 16px 12px; }
+
+/* The stop's picture strip: a glass tray of rounded pictures. */
+.tour-views { gap: 8px; padding: 8px; border-radius: 18px; }
+.tour-views button { border-radius: 11px; border: 1px solid var(--glass-edge-soft); box-shadow: 0 2px 8px rgba(8, 18, 16, 0.3); transition: opacity 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease; }
+.tour-views button:hover, .tour-views button.is-on { border-color: var(--sand); box-shadow: 0 0 0 1px rgba(230, 189, 124, 0.5), 0 0 16px rgba(230, 189, 124, 0.4); transform: translateY(-1px); }
+
+/* Small name boxes: the plan's room names, the tour's way names, the HUD boxes and the minimap's labels. */
+.marker span, .tour-door-name { border-radius: 999px; padding: 5px 12px; border-color: var(--glass-edge); box-shadow: var(--glass-rim-small); text-shadow: var(--glass-halo); }
+.hud-box { border-radius: 14px; box-shadow: var(--glass-rim-small); }
+.hud-title, .hud-text { text-shadow: var(--glass-halo); }
+.tip-status { border-radius: 999px; padding: 1px 9px; }
+
+/* The floor plan minimap, bottom left: a glass tile with the grey and gold plan in it, gold-lit when pointed at. */
+.minimap { border-radius: 14px; padding: 7px 7px 8px; border-color: var(--glass-edge-soft); }
+.minimap.is-open { border-color: var(--glass-edge); background: var(--glass-fill-deep); box-shadow: var(--glass-rim), 0 0 26px rgba(230, 189, 124, 0.22); }
+.minimap-plan { border-radius: 6px; }
+.minimap-floor { text-shadow: var(--glass-halo); }
+.minimap-label { border-radius: 999px; padding: 2px 8px; background: var(--glass-fill-deep); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim-small); }
+
+/* The room card was the first piece of glass; it now uses the same values. */
+.room-card { border-color: var(--glass-edge); }
+/* Its button: gold glass, lit brighter when pointed at. */
+.room-card .room-card-go { border: 1px solid rgba(255, 236, 196, 0.75); background: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 55%), rgba(230, 189, 124, 0.55); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-glow); color: #ffffff; text-shadow: var(--glass-halo); }
+.room-card .room-card-go:hover, .room-card .room-card-go:focus-visible { border-color: #fff3da; background: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 60%), rgba(230, 189, 124, 0.6); color: #ffffff; }
