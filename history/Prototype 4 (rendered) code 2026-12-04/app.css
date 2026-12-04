@@ -1,0 +1,34 @@
+/* Prototype 4 (rendered): the few things the live site draws in 3D that are pictures here (app.js). */
+/* The orbit and plan pictures, drawn to fill the stage; the hovered floor's glow over the orbit; the plan's room shapes. */
+.still, .glow { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* The orbit film, placed by app.js (filling the stage, keeping the house whole on a narrow screen); no controls ever show. */
+/* The frame box shows only the picture part of the film; its mask part runs on below, out of sight (app.js). */
+.orbit-frame { position: absolute; overflow: hidden; pointer-events: none; }
+.orbit-video { position: absolute; left: 0; top: 0; display: block; object-fit: fill; pointer-events: none; background: #0c1a17; }
+.app:not([data-mode="building"]) .orbit-frame { visibility: hidden; }
+.orbit-video::-webkit-media-controls { display: none !important; }
+.still { touch-action: none; cursor: grab; }
+.app.dragging .still { cursor: grabbing; }
+.app[data-mode="floor"] .still { cursor: default; }
+/* A plain tint: "screen" blending left gold invisible on the white walls. */
+.glow { pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
+.glow.on { opacity: 1; }
+/* The orbit's lit floor, drawn on the graphics card from the film's own mask (app.js). */
+.glow-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.app:not([data-mode="building"]) .glow-gl { visibility: hidden; }
+.plan-shapes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plan-shapes polygon { pointer-events: auto; cursor: pointer; fill: var(--sand); fill-opacity: 0; stroke: var(--sand); stroke-opacity: 0; stroke-width: 1.2; transition: fill-opacity 160ms ease, stroke-opacity 160ms ease; }
+.plan-shapes polygon.hot { fill-opacity: 0.16; stroke-opacity: 0.9; }
+.app:not([data-mode="floor"]) .plan-shapes, .app:not([data-mode="floor"]) .markers { display: none; }
+/* The live site's veil, used for a short dissolve between the orbit, a plan and the walkthrough. */
+.veil { transition: opacity 220ms ease; }
+/* The tip follows the pointer over a floor. */
+.tip { transform: translate(18px, 18px); }
+/* A way off the first floor whose stops are not made yet. */
+.unit-actions .solid[disabled] { opacity: 0.45; cursor: default; }
+/* The walkthrough covers the stage; the orbit's and plan's own buttons step aside while it is open. */
+.app[data-mode="show"] .floor-index, .app[data-mode="show"] .start-walk, .app[data-mode="show"] .prompt, .app[data-mode="show"] .unit,
+.app[data-mode="floor"] .floor-index, .app[data-mode="floor"] .start-walk, .app[data-mode="floor"] .prompt { display: none; }
+/* As the live site: the button is hidden while already at the orbit (its aria-disabled rule in live.css). */
+.hud-points { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.hud-points .hud-line { position: absolute; inset: 0; width: 100%; height: 100%; }

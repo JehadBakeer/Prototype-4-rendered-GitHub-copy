@@ -1,0 +1,42 @@
+/* The walkthrough player (walkthrough.js): a stop's 360° picture, the films between stops and the ways on. It sits in the
+   live site's stage (live.css), over the orbit and plan pictures, while the walkthrough is open. */
+#tour { --chip: rgba(18, 22, 20, 0.72); --bone-text: #f4efe6; position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; z-index: 1; background: #0c1a17; }
+#tour.dragging { cursor: grabbing; }
+#tour.fixed { cursor: default; }
+/* The still and the videos fill the screen the same way, so a video's last frame lands exactly on the still. */
+#tour-view, #tour-clips video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+#tour-clips video { opacity: 0; pointer-events: none; }
+#tour-clips video.on { opacity: 1; }
+/* Doorways: the whole opening is the button. Pointed at, it lights up the way a floor does in the house view. */
+#tour-doors { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#tour .door { pointer-events: auto; cursor: pointer; }
+#tour .door-fill { fill: var(--sand); fill-opacity: 0; transition: fill-opacity 220ms ease-out; }
+#tour .door-edge { fill: none; stroke: var(--sand); stroke-width: 1.5; stroke-linejoin: round; opacity: 0; transition: opacity 220ms ease-out; pointer-events: none; }
+#tour .door.hot .door-fill { fill-opacity: 0.18; mix-blend-mode: screen; }
+#tour .door.hot .door-edge { opacity: 0.95; filter: drop-shadow(0 0 5px rgba(230, 189, 124, 0.9)); }
+#tour .door.soon.hot .door-fill { fill-opacity: 0.08; }
+#tour .door.soon.hot .door-edge { opacity: 0.5; stroke-dasharray: 6 5; }
+@media (hover: none) { #tour .door-edge { opacity: 0.3; } }
+#tour-buttons { position: absolute; inset: 0; pointer-events: none; }
+#tour .door-label { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 4px 6px; border: 0; background: none; color: rgba(244, 239, 230, 0.8); font: 500 11px/1.2 var(--body); letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 10px rgba(0, 0, 0, 0.35); white-space: nowrap; cursor: pointer; transition: color 180ms ease-out; }
+#tour .door-label::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--sand); box-shadow: 0 0 0 rgba(230, 189, 124, 0); transition: box-shadow 220ms ease-out; }
+#tour .door-label.hot, #tour .door-label:hover, #tour .door-label:focus-visible { color: var(--sand); outline: none; }
+#tour .door-label.hot::before, #tour .door-label:hover::before, #tour .door-label:focus-visible::before { box-shadow: 0 0 8px 2px rgba(230, 189, 124, 0.8); }
+#tour .door-label.soon { color: rgba(244, 239, 230, 0.55); }
+#tour .door-label.soon::before { background: rgba(244, 239, 230, 0.45); }
+#tour-buttons .door-label { position: absolute; transform: translate(-50%, -50%); }
+/* As on the live site: a dot on each way, its name in a box only after the pointer rests there, opening from its middle
+   out to its corners (owner, 2026-12-01). */
+#tour .door-label .door-name { display: inline-block; position: absolute; left: 50%; bottom: calc(100% + 2px); transform: translateX(-50%); white-space: nowrap; opacity: 0; clip-path: inset(50% 50% 50% 50%); transition: opacity 140ms ease, clip-path 0ms linear; pointer-events: none; padding: 5px 10px; border: 1px solid var(--hud-edge, rgba(230, 189, 124, 0.55)); background: var(--hud-bg, rgba(20, 18, 15, 0.55)); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: var(--bone); }
+#tour .door-label.named .door-name, #tour .door-label:focus-visible .door-name { opacity: 1; clip-path: inset(0 0 0 0); transition: opacity 90ms ease, clip-path 280ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+#tour-bottom .door-label .door-name { position: static; transform: none; opacity: 1; clip-path: none; border: 0; background: none; padding: 0; backdrop-filter: none; }
+#tour .door.soft .door-edge { display: none; }
+#tour .door.soft.hot .door-fill { fill-opacity: 0.12; }
+#tour-bottom { position: absolute; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 18px; padding: 0 16px; }
+#tour-caption { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); padding: 8px 18px; background: var(--hud-bg, var(--chip)); border: 1px solid var(--hud-edge, transparent); letter-spacing: 0.04em; opacity: 0; transition: opacity 0.4s; pointer-events: none; white-space: nowrap; }
+#tour-caption.on { opacity: 1; }
+#tour-hint { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); padding: 6px 14px; background: var(--chip); font-size: 13px; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+#tour-hint.on { opacity: 0.9; }
+#tour-loading { position: absolute; inset: 0; display: grid; place-items: center; background: #0c1a17; transition: opacity 0.4s; }
+#tour-loading.off { opacity: 0; pointer-events: none; }
+#tour .hidden { display: none !important; }
