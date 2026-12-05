@@ -1,0 +1,34 @@
+/* Prototype 4 (rendered): what the live site draws in 3D that is pictures and films here (app.js). Everything else is
+   live.css, the live site's own styles. */
+/* The orbit film, placed by app.js; only its picture part shows (its hit boxes and glow tiles run on below, unseen). */
+.orbit-frame { position: absolute; overflow: hidden; pointer-events: none; }
+.orbit-video { position: absolute; left: 0; top: 0; display: block; object-fit: fill; pointer-events: none; background: #0c1a17; }
+.orbit-video::-webkit-media-controls { display: none !important; }
+/* The orbit as drawn on the graphics card, with the lit floor's glow. */
+.orbit-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.app:not([data-mode="building"]) .orbit-frame, .app:not([data-mode="building"]) .orbit-gl { visibility: hidden; }
+/* The plan's blurred ground round the plan picture, to the screen's edges. */
+.plan-fill { position: absolute; inset: -40px; background: #0c1a17 center / cover no-repeat; filter: blur(28px) brightness(0.92); opacity: 0; pointer-events: none; }
+/* The flights between the orbit and a plan. */
+.flight-frame { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.flight-frame[hidden] { display: none; }
+.flight-video { position: absolute; display: block; object-fit: fill; }
+/* The canvas over them takes the pointer on the orbit and shows the plan picture. */
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.app[data-mode="building"] #view { cursor: grab; }
+.app.dragging #view { cursor: grabbing; }
+/* The plan's rooms: the live plan lights the room pointed at with a soft gold mist; here its shape. */
+.plan-shapes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plan-shapes polygon { pointer-events: auto; cursor: pointer; fill: var(--sand); fill-opacity: 0; stroke: var(--sand); stroke-opacity: 0; stroke-width: 1.2; transition: fill-opacity 200ms ease, stroke-opacity 200ms ease; }
+.plan-shapes polygon.hot { fill-opacity: 0.18; stroke-opacity: 0.55; }
+.plan-shapes polygon.picked { fill-opacity: 0.24; stroke-opacity: 0.8; }
+.app:not([data-mode="floor"]) .plan-shapes, .app:not([data-mode="floor"]) .markers { display: none; }
+/* The tip sits where app.js puts it (as the live tip, by transform). */
+.leader[hidden], .tip[hidden] { display: none; }
+.hud-points { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.hud-points .hud-line { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* While fading between a plan and a stop, the floating names, dots, strip and minimap step aside. */
+.app.flying .hud-points, .app.flying .tour-views, .app.flying .tour-doors, .app.flying .tip, .app.flying .leader,
+.app.flying .minimap, .app.flying .room-card { opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+/* The walkthrough's caption in the liquid glass of the rest of the site. */
+#tour-caption { border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim-small); color: var(--bone); text-shadow: var(--glass-halo); }
