@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prototype 4 (rendered)</title>
+<meta name="description" content="Walk through a 3D model of Wareef A28, a contemporary courtyard villa in the Wareef neighbourhood.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500&family=Reem+Kufi:wght@500;600&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&family=Noto+Kufi+Arabic:wght@500;600;700&display=swap">
+<!-- The live site's own styles, verbatim (live.css), then the walkthrough player's (style.css) and this site's few additions (app.css). -->
+<link rel="stylesheet" href="live.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<!-- Prototype 4 (rendered) (2026-12-04, owner: "the goal for the rendered site is to be exactly like the live site but have it
+     pre rendered"): the live site's own page (Prototype 4 (live), homes/wareef-a28/index.html), the same markup, ids, texts,
+     Arabic and English, with its 3D view swapped for pictures and films made from it (tools\): the orbit is a film that carries
+     its floors' glow, the flights between the orbit and each floor's plan are films, the plans are pictures, and the
+     walkthrough is a 360° picture per stop with a film for each move (first floor so far). The live page's parts that only the
+     3D needs (the time of day, Add your model, the free walk's bars) are left out. -->
+<main class="app" id="app" data-mode="building">
+  <section class="stage" id="stage">
+    <!-- The orbit: one full turn as a film (orbit.mp4); a drag anywhere on it scrubs it to an angle; the canvas over it
+         takes the pointer and shows the plans. -->
+    <div id="orbit-frame" class="orbit-frame"><video id="orbit-video" class="orbit-video" muted playsinline loop preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video><canvas id="orbit-blur" class="orbit-blur" aria-hidden="true"></canvas></div>
+    <!-- The flights between the orbit and a floor's plan (flights\), as the live site's camera flies them. -->
+    <div id="flight-frame" class="flight-frame" hidden><video id="flight-video" class="flight-video" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video></div>
+    <canvas id="view" class="still" tabindex="0" role="img" aria-label="3D model of Wareef A28, a contemporary courtyard villa with a roof annex"></canvas>
+    <svg id="plan-shapes" class="plan-shapes" aria-hidden="true"></svg>
+    <div class="markers" id="markers"></div>
+
+    <div id="tour" class="tour" hidden>
+      <canvas id="tour-view" width="1280" height="720" aria-label="The view at this stop. Drag to look around."></canvas>
+      <div id="tour-clips" aria-hidden="true"></div>
+      <!-- The ways on, as the live site's (money-tour.js): the lit doorways (tour-fog), a dot on each, the bottom row. -->
+      <div class="tour-doors" id="tour-buttons">
+        <svg class="tour-fog" id="tour-doors"><defs><filter id="tour-fog-blur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter><filter id="tour-edge-blur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.6"/></filter><filter id="tour-cloud-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="24"/></filter><radialGradient id="tour-fog-cloud"><stop offset="0" stop-color="#e6bd7c" stop-opacity="1"/><stop offset="0.45" stop-color="#e6bd7c" stop-opacity="0.55"/><stop offset="1" stop-color="#e6bd7c" stop-opacity="0"/></radialGradient></defs></svg>
+        <div class="tour-doors-bottom" id="tour-bottom"></div>
+      </div>
+      <div id="tour-caption" role="status" aria-live="polite"></div>
+      <div id="tour-hint" hidden>Drag to look around</div>
+      <div id="tour-loading">Loading the model</div>
+    </div>
+
+    <div class="hud-points" id="hud-points" hidden>
+      <svg class="hud-line" id="hud-line"><polyline id="hud-polyline"/></svg>
+      <div class="hud-box" id="hud-box" hidden><p class="hud-title" id="hud-title"></p><p class="hud-text" id="hud-text"></p></div>
+    </div>
+    <div class="tour-still" id="tour-still" hidden>
+      <div class="tour-still-frame"><img id="tour-still-image" alt=""><div class="tour-still-title" id="tour-still-title" hidden></div></div>
+      <button class="tour-still-back" id="tour-still-back" type="button">← Back</button>
+    </div>
+    <div class="tour-views" id="tour-views" hidden></div>
+
+    <div class="veil" id="veil"></div>
+    <div class="loading" id="loading"><p>Loading the model</p><div class="load-track"><div class="load-fill" id="load-fill"></div></div></div>
+  </section>
+
+  <header class="topbar">
+    <nav class="nav" aria-label="Main">
+      <button class="lang-toggle" id="lang-toggle" type="button" lang="ar">العربية</button>
+      <button id="nav-orbit" type="button">Orbit</button>
+      <button id="nav-answers" type="button" aria-expanded="false" aria-controls="answers-panel">Questions</button>
+      <button class="cta" id="open-tour" type="button">Book a visit</button>
+    </nav>
+  </header>
+
+  <svg class="leader" id="leader" hidden aria-hidden="true"><polyline id="leader-line"/><circle id="leader-dot" r="4"/></svg>
+  <div class="tip" id="tip" hidden>
+    <div class="tip-floor"><span data-ar="الطابق">Floor</span><b id="tip-number"></b></div>
+    <div class="tip-body">
+      <p class="tip-name" id="tip-name"></p>
+      <p class="tip-meta" id="tip-meta"></p>
+      <p class="tip-status" id="tip-status"></p>
+    </div>
+  </div>
+  <div class="floor-index" id="floor-index" role="group" aria-label="Choose a floor" hidden></div>
+  <button class="solid start-walk" id="start-walk" type="button">Start walkthrough</button>
+  <!-- The orbit's scrub bar (2026-12-05, owner: "add a scrub"): the handle stands at the film's angle and turns with it;
+       dragging it puts the film on that angle. Shown only at the orbit. -->
+  <div class="orbit-scrub" id="orbit-scrub" dir="ltr" hidden><input id="orbit-scrub-range" dir="ltr" type="range" min="0" max="3239" step="1" value="0" aria-label="Turn the house"></div>
+  <button class="to-orbit" id="to-orbit" type="button" aria-label="Back to the view of the whole house"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11.5 12 8.5l4 3V16H8z"/><path d="M20.5 12a8.5 4.5 0 0 1-15.9 2.2"/><path d="M3.5 12a8.5 4.5 0 0 1 15.9-2.2"/><path d="m19.6 6.9-.2 2.9-2.8-.6"/><path d="m4.4 17.1.2-2.9 2.8.6"/></svg>Whole house view</button>
+  <div class="room-card" id="room-card" role="dialog" aria-labelledby="room-card-name" title="Click to close" hidden>
+    <p class="room-card-tag" id="room-card-tag"></p>
+    <h2 id="room-card-name"></h2>
+    <p class="room-card-size" id="room-card-size"></p>
+    <p class="room-card-note" id="room-card-note"></p>
+    <dl class="room-card-finish" id="room-card-finish"></dl>
+    <div class="room-card-foot"><button class="room-card-go" id="room-card-go" type="button">Go inside</button><p class="room-card-hint">Click the card to close it</p></div>
+  </div>
+  <p class="prompt" id="prompt" hidden>Point at a floor, then click or scroll up to step inside</p>
+  <p class="legal" id="legal" hidden>Simplified computer model of the design. Furniture, fittings and decor are staged. Planting and the neighbourhood are illustrative.</p>
+
+  <aside class="unit" id="unit" aria-label="Floor details" hidden>
+    <div class="unit-floors" id="unit-floors" role="group" aria-label="Choose a floor"></div>
+    <p class="unit-tag" id="unit-tag"></p>
+    <h1 id="unit-name"></h1>
+    <dl class="unit-stats" id="unit-stats"></dl>
+    <p class="unit-price" id="unit-price"></p>
+    <p class="unit-text" id="unit-text"></p>
+    <ul class="unit-rooms" id="unit-rooms"></ul>
+    <p class="unit-hint" id="unit-hint">Click a room for details. Double-click to go in.</p>
+    <div class="unit-actions">
+      <button class="link" id="back-building" type="button">Back to building</button>
+      <button class="link" id="walk-floor" type="button">Walk through the whole home</button>
+      <button class="solid" id="plan-start" type="button">Walk through this floor</button>
+    </div>
+  </aside>
+
+  <aside class="room-panel" id="answers-panel" aria-label="Buyer questions" hidden>
+    <div class="guide-head">
+      <div>
+        <h2>Questions</h2>
+        <p class="guide-where">What buyers ask about this home</p>
+      </div>
+      <button class="ghost" id="answers-close" type="button">Close</button>
+    </div>
+    <div class="answers-list" id="answers-list"></div>
+    <div class="guide-actions"><button class="solid" id="answers-ask" type="button">Ask the office</button></div>
+  </aside>
+
+  <button class="flight-skip" id="flight-skip" type="button" hidden>Skip to the door</button>
+
+<dialog id="visit" aria-labelledby="visit-title">
+    <div class="visit-head"><h2 id="visit-title">Book a visit</h2><button class="visit-close" id="visit-close" type="button">Close</button></div>
+    <form id="visit-form">
+      <p>We only use your details to arrange this visit.</p>
+      <label class="field"><span>Name</span><input name="name" type="text" required autocomplete="name"></label>
+      <label class="field"><span>Mobile number</span><input name="phone" type="tel" required autocomplete="tel"></label>
+      <button class="solid" id="visit-send" type="submit">Request my visit</button>
+    </form>
+    <div class="visit-result" id="visit-result" tabindex="-1" aria-live="polite" hidden>
+      <p id="visit-message"></p>
+      <pre class="visit-summary" id="visit-summary"></pre>
+      <button class="solid" id="visit-copy" type="button" hidden></button>
+    </div>
+  </dialog>
+
+  <div class="cursor" id="cursor" hidden aria-hidden="true"></div>
+</main>
+
+<!-- The live site's own 3D library (Three.js r147, as Prototype 4 (live) loads it), for the lit floors, the rooms' mist and
+     the stops' doorways drawn live from the live site's model (live3d.js). -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="arabic.js"></script>
+<script src="content.js"></script>
+<script src="tour.js"></script>
+<script src="site-data.js"></script>
+<script src="live3d.js"></script>
+<script src="walkthrough.js"></script>
+<script src="app.js"></script>
+<script src="minimap.js"></script>
+</body>
+</html>
