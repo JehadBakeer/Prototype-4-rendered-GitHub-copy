@@ -1,0 +1,53 @@
+/* Prototype 4 (rendered): what the live site draws in 3D that is pictures and films here (app.js). Everything else is
+   live.css, the live site's own styles. */
+/* The orbit film and its reverse, placed by app.js; the one turning the other way waits unseen (still drawn, so its frame
+   is ready the moment it takes over). */
+.orbit-frame { position: absolute; overflow: hidden; pointer-events: none; }
+.orbit-video { position: absolute; left: 0; top: 0; display: block; object-fit: fill; pointer-events: none; background: #0c1a17; }
+.orbit-video::-webkit-media-controls { display: none !important; }
+.orbit-video.is-off { opacity: 0; }
+.app:not([data-mode="building"]) .orbit-frame { visibility: hidden; }
+/* The live site's 3D drawn live (live3d.js), laid exactly over the picture it belongs to: in the orbit the lit floor's
+   glow added onto the film and its gold outline over it; on a plan the rooms' mist. */
+.live-3d { position: absolute; display: block; pointer-events: none; }
+.app[data-mode="building"] .live-3d:not(.live-band) { mix-blend-mode: plus-lighter; }
+.app:not([data-mode="building"]) .live-band, .app[data-mode="show"] .live-3d, .app[data-mode="moving"] .live-3d { visibility: hidden; }
+/* The plan's blurred ground round the plan picture, to the screen's edges. */
+.plan-fill { position: absolute; inset: -40px; background: #0c1a17 center / cover no-repeat; filter: blur(28px) brightness(0.92); opacity: 0; pointer-events: none; }
+/* The flights between the orbit and a plan. */
+.flight-frame { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.flight-frame[hidden] { display: none; }
+.flight-video { position: absolute; display: block; object-fit: fill; }
+/* The canvas over them takes the pointer on the orbit and shows the plan picture. */
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.app[data-mode="building"] #view { cursor: grab; }
+.app.dragging #view { cursor: grabbing; }
+/* The plan's rooms: the live plan lights the room pointed at with a soft gold mist, drawn live (live3d.js); the shapes
+   here only take the pointer. */
+.plan-shapes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plan-shapes polygon { pointer-events: auto; cursor: pointer; fill: var(--sand); fill-opacity: 0; stroke: var(--sand); stroke-opacity: 0; stroke-width: 1.2; transition: fill-opacity 200ms ease, stroke-opacity 200ms ease; }
+.plan-shapes polygon.hot, .plan-shapes polygon.picked { fill-opacity: 0; stroke-opacity: 0; }
+.app:not([data-mode="floor"]) .plan-shapes, .app:not([data-mode="floor"]) .markers { display: none; }
+/* The tip sits where app.js puts it (as the live tip, by transform). */
+.leader[hidden], .tip[hidden] { display: none; }
+.hud-points { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.hud-points .hud-line { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* While fading between a plan and a stop, the floating names, dots, strip and minimap step aside. */
+.app.flying .hud-points, .app.flying .tour-views, .app.flying .tour-doors, .app.flying .tip, .app.flying .leader,
+.app.flying .minimap, .app.flying .room-card { opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+/* The walkthrough's caption in the liquid glass of the rest of the site. */
+#tour-caption { border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim-small); color: var(--bone); text-shadow: var(--glass-halo); }
+
+/* The orbit's scrub bar (2026-12-05, owner: "add a scrub"): liquid glass like the site's other controls, bottom centre
+   just above Start walkthrough, only at the orbit. */
+.orbit-scrub { position: absolute; left: 50%; bottom: calc(max(28px, env(safe-area-inset-bottom, 0px)) + 56px); transform: translateX(-50%); z-index: 4; box-sizing: border-box; width: min(520px, calc(100% - 48px)); padding: 9px 16px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim-small); }
+.orbit-scrub[hidden] { display: none; }
+.app:not([data-mode="building"]) .orbit-scrub, .app.flying .orbit-scrub, .app.inspecting .orbit-scrub, .app.ending .orbit-scrub { display: none; }
+.orbit-scrub input { display: block; width: 100%; height: 18px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.orbit-scrub input:focus { outline: none; }
+.orbit-scrub input::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(90deg, rgba(230, 189, 124, 0.85) var(--at, 0%), rgba(255, 255, 255, 0.28) var(--at, 0%)); }
+.orbit-scrub input::-moz-range-track { height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+.orbit-scrub input::-moz-range-progress { height: 3px; border-radius: 3px; background: rgba(230, 189, 124, 0.85); }
+.orbit-scrub input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6.5px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-fill-gold); box-shadow: var(--glass-rim-small), 0 0 10px rgba(230, 189, 124, 0.35); }
+.orbit-scrub input::-moz-range-thumb { width: 16px; height: 16px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-fill-gold); box-shadow: var(--glass-rim-small), 0 0 10px rgba(230, 189, 124, 0.35); }
+.orbit-scrub input:focus-visible::-webkit-slider-thumb { box-shadow: var(--glass-rim-small), 0 0 0 3px rgba(230, 189, 124, 0.35); }
