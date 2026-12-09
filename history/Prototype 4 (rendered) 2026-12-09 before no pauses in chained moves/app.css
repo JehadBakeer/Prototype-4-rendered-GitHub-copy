@@ -1,0 +1,80 @@
+/* Prototype 4 (rendered): what the live site draws in 3D that is pictures and films here (app.js). Everything else is
+   live.css, the live site's own styles. */
+/* The orbit film and its reverse, placed by app.js; the one turning the other way waits unseen (still drawn, so its frame
+   is ready the moment it takes over). */
+.orbit-frame { position: absolute; overflow: hidden; pointer-events: none; }
+.orbit-video { position: absolute; left: 0; top: 0; display: block; object-fit: fill; pointer-events: none; background: #1f160f; }
+.orbit-video::-webkit-media-controls { display: none !important; }
+.orbit-video.is-off { opacity: 0; }
+/* The plan's ground already blurred into a small picture (app.js bakeFill): no blur to redo each frame. */
+.plan-fill.baked { filter: none !important; }
+.app:not([data-mode="building"]) .orbit-frame { visibility: hidden; }
+/* The live site's 3D drawn live (live3d.js), laid exactly over the picture it belongs to: in the orbit the lit floor's
+   glow added onto the film and its gold outline over it; on a plan the rooms' mist. */
+.live-3d { position: absolute; display: block; pointer-events: none; }
+.app[data-mode="building"] .live-3d:not(.live-band) { mix-blend-mode: plus-lighter; }
+.app:not([data-mode="building"]) .live-band, .app[data-mode="show"] .live-3d, .app[data-mode="moving"] .live-3d { visibility: hidden; }
+/* The plan's blurred ground round the plan picture, to the screen's edges. */
+.plan-fill { position: absolute; inset: -40px; background: #1f160f center / cover no-repeat; filter: blur(28px) brightness(0.92); opacity: 0; pointer-events: none; }
+/* The flights between the orbit and a plan. */
+.flight-frame { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.flight-frame[hidden] { display: none; }
+.flight-video { position: absolute; display: block; object-fit: fill; }
+/* The canvas over them takes the pointer on the orbit and shows the plan picture. */
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.app[data-mode="building"] #view { cursor: grab; }
+.app.dragging #view { cursor: grabbing; }
+/* The plan's rooms: the live plan lights the room pointed at with a soft gold mist, drawn live (live3d.js); the shapes
+   here only take the pointer. */
+.plan-shapes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.plan-shapes polygon { pointer-events: auto; cursor: pointer; fill: var(--sand); fill-opacity: 0; stroke: var(--sand); stroke-opacity: 0; stroke-width: 1.2; transition: fill-opacity 200ms ease, stroke-opacity 200ms ease; }
+.plan-shapes polygon.hot, .plan-shapes polygon.picked { fill-opacity: 0; stroke-opacity: 0; }
+.app:not([data-mode="floor"]) .plan-shapes, .app:not([data-mode="floor"]) .markers { display: none; }
+/* The tip sits where app.js puts it (as the live tip, by transform). */
+.leader[hidden], .tip[hidden] { display: none; }
+.hud-points { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.hud-points .hud-line { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* While fading between a plan and a stop, the floating names, dots, strip and minimap step aside. */
+.app.flying .hud-points, .app.flying .tour-views, .app.flying .tour-doors, .app.flying .tip, .app.flying .leader,
+.app.flying .minimap, .app.flying .room-card { opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+/* The walkthrough's caption in the liquid glass of the rest of the site. */
+#tour-caption { border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim-small); color: var(--bone); text-shadow: var(--glass-halo); }
+
+/* The orbit's scrub bar (2026-12-05, owner: "add a scrub"): liquid glass like the site's other controls, bottom centre
+   just above Start walkthrough, only at the orbit. */
+/* Smaller and in a corner (owner, 2026-12-06: "make the scrub smaller and not in the center"; was 520 px wide, bottom centre above Start walkthrough); bottom left, only in the orbit (owner, the same day: "make it on the bottom left and only shows when in the orbit mode"). */
+.orbit-scrub { position: absolute; left: max(24px, env(safe-area-inset-left, 0px)); bottom: max(28px, env(safe-area-inset-bottom, 0px)); z-index: 4; box-sizing: border-box; width: min(260px, calc(100% - 48px)); padding: 9px 16px; border: 1px solid var(--glass-edge); border-radius: 999px; background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim-small); }
+.orbit-scrub[hidden] { display: none; }
+.app:not([data-mode="building"]) .orbit-scrub, .app.flying .orbit-scrub, .app.inspecting .orbit-scrub, .app.ending .orbit-scrub { display: none; }
+.orbit-scrub input { display: block; width: 100%; height: 18px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.orbit-scrub input:focus { outline: none; }
+.orbit-scrub input::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(90deg, rgba(230, 189, 124, 0.85) var(--at, 0%), rgba(255, 255, 255, 0.28) var(--at, 0%)); }
+.orbit-scrub input::-moz-range-track { height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.28); }
+.orbit-scrub input::-moz-range-progress { height: 3px; border-radius: 3px; background: rgba(230, 189, 124, 0.85); }
+.orbit-scrub input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6.5px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-fill-gold); box-shadow: var(--glass-rim-small), 0 0 10px rgba(230, 189, 124, 0.35); }
+.orbit-scrub input::-moz-range-thumb { width: 16px; height: 16px; border: 1px solid var(--glass-edge); border-radius: 50%; background: var(--glass-fill-gold); box-shadow: var(--glass-rim-small), 0 0 10px rgba(230, 189, 124, 0.35); }
+.orbit-scrub input:focus-visible::-webkit-slider-thumb { box-shadow: var(--glass-rim-small), 0 0 0 3px rgba(230, 189, 124, 0.35); }
+/* TITLE FONTS (2026-12-06, owner picked option B + patterns 1 and 2 from the font mockups): Reem Kufi for Arabic titles, Cinzel for English titles; the same fonts on the plan's room names, the buttons and the small gold labels. Body text keeps its fonts. Under the room card's name a thin gold line with an 8-point star, and a faint star lattice fading out from the card's top corner. */
+:root { --display: "Cinzel", "Reem Kufi", "Readex Pro", "Segoe UI", system-ui, serif; }
+html[lang="ar"] { --display: "Reem Kufi", "Cinzel", "IBM Plex Sans Arabic", "Segoe UI", system-ui, sans-serif; }
+.marker span, .tour-door-name, .minimap-label, .room-card .room-card-tag, .room-card .room-card-go,
+.nav button:not(.lang-toggle), .nav .cta, .to-orbit, .start-walk, .unit-floors button, .unit-actions .link, .unit-actions .solid, .flight-skip, .tour-still-back, .tour-still-title, .room-tools button,
+.end-card .solid, .end-card .ghost, .end-card .link, .end-card .visit-close { font-family: var(--display); }
+.room-card h2#room-card-name { font-weight: 600; letter-spacing: 0.02em; }
+html[lang="ar"] .room-card h2#room-card-name { font-weight: 600; line-height: 1.35; }
+/* The star line under the room's name. */
+.room-card h2#room-card-name::after { content: ""; display: block; width: min(220px, 60%); height: 20px; margin-top: 8px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 20'%3E%3Cg fill='none' stroke='%23ffd88f' stroke-width='1.2'%3E%3Cline x1='0' y1='10' x2='92' y2='10'/%3E%3Cline x1='128' y1='10' x2='220' y2='10'/%3E%3Cg transform='translate(110 10)'%3E%3Crect x='-7' y='-7' width='14' height='14'/%3E%3Crect x='-7' y='-7' width='14' height='14' transform='rotate(45)'/%3E%3C/g%3E%3C/g%3E%3Ccircle cx='110' cy='10' r='2.2' fill='%23ffd88f'/%3E%3C/svg%3E") center / 100% 100% no-repeat; filter: drop-shadow(0 1px 2px rgba(20, 14, 9, 0.6)); }
+/* The star lattice in the card's top corner (top right; top left in Arabic), fading out toward the middle, behind the words. */
+.room-card::after { content: ""; position: absolute; top: 0; right: 0; z-index: -1; width: 300px; height: 300px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%23e8c27e' stroke-width='1' stroke-opacity='0.24'%3E%3Crect x='8' y='8' width='24' height='24'/%3E%3Crect x='8' y='8' width='24' height='24' transform='rotate(45 20 20)'/%3E%3C/g%3E%3C/svg%3E") top right / 40px 40px repeat;
+  -webkit-mask-image: radial-gradient(circle at 100% 0, #000 0, transparent 70%); mask-image: radial-gradient(circle at 100% 0, #000 0, transparent 70%); border-top-right-radius: 26px; }
+html[dir="rtl"] .room-card::after { right: auto; left: 0; background-position: top left; -webkit-mask-image: radial-gradient(circle at 0 0, #000 0, transparent 70%); mask-image: radial-gradient(circle at 0 0, #000 0, transparent 70%); border-radius: 26px 0 0 0; }
+
+/* WARM THEME AND PLAN TIDY-UP (2026-12-06, owner: items 2 to 5 of the theme review). The deep green behind every box and button is now a warm walnut, to sit with the house's plaster, wood and beige stone; the gold stays. */
+:root { --ink: #1f160f; --ink-raised: #3b2a1c; --dim: #c9b9a3; }
+/* Only the main rooms (those with a stop) keep their names on the plan; the smaller rooms (picture dots) show theirs while pointed at, so names no longer overlap. */
+.app[data-mode="floor"] .marker.photo:not(:hover):not(:focus-visible):not(.active) span { opacity: 0; clip-path: inset(50% 50% 50% 50%); }
+/* The room card's close button (×), top corner; the card also closes with Esc or a click anywhere. */
+.room-card .room-card-close { position: absolute; top: 12px; right: 12px; z-index: 2; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--glass-edge-soft); border-radius: 50%; background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim-small); color: var(--bone); font-family: var(--body); font-size: 20px; line-height: 1; text-shadow: var(--glass-halo); cursor: pointer; transition: background 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease; }
+.room-card .room-card-close:hover, .room-card .room-card-close:focus-visible { border-color: var(--glass-edge); background: var(--glass-fill-gold); box-shadow: var(--glass-glow); color: #fff8ea; outline: none; }
+html[dir="rtl"] .room-card .room-card-close { right: auto; left: 12px; }
