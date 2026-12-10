@@ -1,0 +1,104 @@
+  28.0 start 1536 792 for 4 min
+  56.0 state {"mode":"show","wbusy":false,"room":"sideterrace","videos":7,"playing":0,"flying":false,"card":false,"loading":false}
+  76.3 state {"mode":"show","wbusy":true,"room":"family","videos":9,"playing":0,"flying":false,"card":false,"loading":false}
+ 100.5 state {"mode":"show","wbusy":false,"room":"garden","videos":9,"playing":0,"flying":false,"card":false,"loading":false}
+ 128.3 state {"mode":"show","wbusy":false,"room":"upperhall","videos":13,"playing":0,"flying":false,"card":false,"loading":false}
+ 159.5 state {"mode":"show","wbusy":false,"room":"living","videos":14,"playing":0,"flying":false,"card":false,"loading":false}
+ 181.6 state {"mode":"floor","wbusy":false,"room":null,"videos":10,"playing":0,"flying":false,"card":false,"loading":false}
+ 204.9 state {"mode":"show","wbusy":false,"room":"primary","videos":8,"playing":0,"flying":false,"card":false,"loading":false}
+ 227.0 state {"mode":"show","wbusy":true,"room":"bed03","videos":8,"playing":1,"flying":false,"card":false,"loading":false}
+ 249.8 state {"mode":"show","wbusy":true,"room":"upperhall","videos":12,"playing":1,"flying":false,"card":false,"loading":false}
+ 268.8 quiet: letting everything settle 12 s
+{
+ "label": "s1",
+ "minutes": 4,
+ "actions": 385,
+ "counts": {
+  "building:any": 11,
+  "building:building": 19,
+  "show:show": 154,
+  "show:any": 107,
+  "moving:any": 44,
+  "floor:any": 13,
+  "floor:floor": 37
+ },
+ "frames": 16162,
+ "p95": 16.8,
+ "max": 250.1,
+ "missed": 518,
+ "longTasks": 43,
+ "freezes100": 35,
+ "worst": [
+  269,
+  252,
+  215,
+  175,
+  174,
+  160,
+  155,
+  148
+ ],
+ "byCause": {
+  "IMG[src=\"plans/floor-0.jpg\"].onload  app.js:41827": [
+   141
+  ],
+  "render/layout other": [
+   122,
+   119,
+   126,
+   175,
+   115,
+   122
+  ],
+  "Promise.resolve  walkthrough.js:9867": [
+   252,
+   134,
+   101,
+   118,
+   112,
+   155,
+   144,
+   115,
+   135,
+   125,
+   116,
+   123,
+   113
+  ],
+  "FrameRequestCallback  :-1": [
+   269,
+   174,
+   127,
+   148,
+   131,
+   105,
+   131,
+   160,
+   111,
+   106,
+   121,
+   215,
+   110,
+   133,
+   106
+  ]
+ },
+ "errors": [],
+ "stuck": [],
+ "settleState": {
+  "mode": "show",
+  "wbusy": false,
+  "room": "bed04",
+  "videos": 8,
+  "playing": 0,
+  "flying": false,
+  "card": false,
+  "loading": false
+ },
+ "settleOk": true,
+ "backToOrbitOk": false,
+ "heapMB": [
+  8.3,
+  10.9
+ ]
+}

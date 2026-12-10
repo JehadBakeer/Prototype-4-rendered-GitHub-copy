@@ -1,0 +1,336 @@
+{
+ "label": "trace1",
+ "at": "2026-12-10T10:03:34.219Z",
+ "viewport": [
+  1536,
+  792
+ ],
+ "gpu": "ANGLE (AMD, AMD Radeon R7 M440 (0x00006900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "results": [
+  {
+   "name": "load+opening",
+   "ms": 11145,
+   "frames": 665,
+   "p95": 16.8,
+   "max": 19.5,
+   "late": 0,
+   "missed": 0,
+   "longTasks": 1,
+   "longMax": 70,
+   "vids": [
+    {
+     "v": "orbit-video 7b4e5835-0411-4e72-b1ed-dd02a1da316d",
+     "n": 41,
+     "gapP95": 36.3,
+     "gapMax": 98.9,
+     "stalls": 9,
+     "skippedPresent": 0
+    },
+    {
+     "v": "flight-video opening.mp4",
+     "n": 602,
+     "gapP95": 16.8,
+     "gapMax": 33.3,
+     "stalls": 1,
+     "skippedPresent": 1
+    }
+   ],
+   "seek": {
+    "n": 41,
+    "p50": 21.9,
+    "p95": 41.2,
+    "max": 92,
+    "over17": 41
+   },
+   "droppedTotalSoFar": 17
+  },
+  {
+   "name": "orbit idle turn",
+   "ms": 4005,
+   "frames": 238,
+   "p95": 16.9,
+   "max": 33.3,
+   "late": 2,
+   "missed": 2,
+   "longTasks": 0,
+   "longMax": 0,
+   "vids": [
+    {
+     "v": "orbit-video 7b4e5835-0411-4e72-b1ed-dd02a1da316d",
+     "n": 148,
+     "gapP95": 43.5,
+     "gapMax": 133.8,
+     "stalls": 70,
+     "skippedPresent": 1
+    }
+   ],
+   "seek": {
+    "n": 148,
+    "p50": 23.9,
+    "p95": 39.6,
+    "max": 87.6,
+    "over17": 138
+   },
+   "droppedTotalSoFar": 17
+  },
+  {
+   "name": "orbit drag slow+glide",
+   "ms": 5594,
+   "frames": 332,
+   "p95": 16.9,
+   "max": 49.9,
+   "late": 2,
+   "missed": 3,
+   "longTasks": 1,
+   "longMax": 52,
+   "vids": [
+    {
+     "v": "orbit-video 7b4e5835-0411-4e72-b1ed-dd02a1da316d",
+     "n": 185,
+     "gapP95": 63,
+     "gapMax": 231.9,
+     "stalls": 64,
+     "skippedPresent": 7
+    }
+   ],
+   "seek": {
+    "n": 191,
+    "p50": 18.7,
+    "p95": 41.6,
+    "max": 104.3,
+    "over17": 126
+   },
+   "droppedTotalSoFar": 0
+  },
+  {
+   "name": "orbit drag fast+glide",
+   "ms": 3464,
+   "frames": 196,
+   "p95": 32.8,
+   "max": 50,
+   "late": 10,
+   "missed": 11,
+   "longTasks": 0,
+   "longMax": 0,
+   "vids": [
+    {
+     "v": "orbit-video 7b4e5835-0411-4e72-b1ed-dd02a1da316d",
+     "n": 56,
+     "gapP95": 174,
+     "gapMax": 320.7,
+     "stalls": 42,
+     "skippedPresent": 2
+    }
+   ],
+   "seek": {
+    "n": 58,
+    "p50": 30.1,
+    "p95": 107.2,
+    "max": 183.4,
+    "over17": 42
+   },
+   "droppedTotalSoFar": 0
+  },
+  {
+   "name": "floor in",
+   "ms": 3827,
+   "frames": 178,
+   "p95": 16.9,
+   "max": 333.3,
+   "late": 6,
+   "missed": 51,
+   "longTasks": 1,
+   "longMax": 309,
+   "vids": [
+    {
+     "v": "orbit-video 7b4e5835-0411-4e72-b1ed-dd02a1da316d",
+     "n": 19,
+     "gapP95": 1661.8,
+     "gapMax": 1661.8,
+     "stalls": 16,
+     "skippedPresent": 0
+    },
+    {
+     "v": "flight-video 49dfb830-1eb6-425c-9939-38ab531b6f60",
+     "n": 89,
+     "gapP95": 16.8,
+     "gapMax": 804.5,
+     "stalls": 2,
+     "skippedPresent": 1
+    }
+   ],
+   "seek": {
+    "n": 19,
+    "p50": 35.9,
+    "p95": 118.6,
+    "max": 118.6,
+    "over17": 19
+   },
+   "droppedTotalSoFar": 0
+  },
+  {
+   "name": "floor switch",
+   "ms": 2441,
+   "frames": 88,
+   "p95": 50.1,
+   "max": 316.7,
+   "late": 32,
+   "missed": 58,
+   "longTasks": 3,
+   "longMax": 315,
+   "vids": [
+    {
+     "v": "flight-video switch-0-1.mp4",
+     "n": 29,
+     "gapP95": 81.4,
+     "gapMax": 424.1,
+     "stalls": 15,
+     "skippedPresent": 15
+    }
+   ],
+   "seek": {
+    "n": 1,
+    "p50": 126.2,
+    "p95": 126.2,
+    "max": 126.2,
+    "over17": 1
+   },
+   "droppedTotalSoFar": 3
+  },
+  {
+   "name": "floor switch back",
+   "ms": 2697,
+   "frames": 131,
+   "p95": 33.5,
+   "max": 50.2,
+   "late": 27,
+   "missed": 30,
+   "longTasks": 0,
+   "longMax": 0,
+   "vids": [
+    {
+     "v": "flight-video switch-1-0.mp4",
+     "n": 28,
+     "gapP95": 183.6,
+     "gapMax": 393.5,
+     "stalls": 15,
+     "skippedPresent": 14
+    }
+   ],
+   "seek": {
+    "n": 1,
+    "p50": 82.8,
+    "p95": 82.8,
+    "max": 82.8,
+    "over17": 1
+   },
+   "droppedTotalSoFar": 8
+  },
+  {
+   "name": "floor out",
+   "ms": 4318,
+   "frames": 252,
+   "p95": 16.8,
+   "max": 83.6,
+   "late": 3,
+   "missed": 7,
+   "longTasks": 0,
+   "longMax": 0,
+   "vids": [
+    {
+     "v": "orbit-video 7b4e5835-0411-4e72-b1ed-dd02a1da316d",
+     "n": 28,
+     "gapP95": 70,
+     "gapMax": 79.5,
+     "stalls": 27,
+     "skippedPresent": 0
+    },
+    {
+     "v": "flight-video 49dfb830-1eb6-425c-9939-38ab531b6f60",
+     "n": 55,
+     "gapP95": 166.8,
+     "gapMax": 249.7,
+     "stalls": 42,
+     "skippedPresent": 37
+    }
+   ],
+   "seek": {
+    "n": 28,
+    "p50": 53.9,
+    "p95": 82.2,
+    "max": 159.4,
+    "over17": 28
+   },
+   "droppedTotalSoFar": 29
+  },
+  {
+   "name": "room card",
+   "ms": 1364,
+   "frames": 46,
+   "p95": 66.6,
+   "max": 265.8,
+   "late": 12,
+   "missed": 36,
+   "longTasks": 2,
+   "longMax": 253,
+   "vids": [],
+   "droppedTotalSoFar": 8
+  },
+  {
+   "name": "enter stop",
+   "ms": 2075,
+   "frames": 93,
+   "p95": 50,
+   "max": 133.4,
+   "late": 14,
+   "missed": 32,
+   "longTasks": 1,
+   "longMax": 134,
+   "vids": [],
+   "droppedTotalSoFar": 8
+  },
+  {
+   "name": "panorama drag",
+   "ms": 3589,
+   "frames": 171,
+   "p95": 33.3,
+   "max": 300,
+   "late": 25,
+   "missed": 45,
+   "longTasks": 2,
+   "longMax": 311,
+   "vids": [],
+   "droppedTotalSoFar": 8
+  },
+  {
+   "name": "minimap trip",
+   "ms": 9613,
+   "frames": 521,
+   "p95": 16.9,
+   "max": 516.6,
+   "late": 5,
+   "missed": 56,
+   "longTasks": 1,
+   "longMax": 534,
+   "vids": [
+    {
+     "v": "on 2d0b6063-05cf-4fb9-8be2-e7ff4742e5c8",
+     "n": 107,
+     "gapP95": 33.4,
+     "gapMax": 49.9,
+     "stalls": 95,
+     "skippedPresent": 0
+    },
+    {
+     "v": "on db04ff53-9f3b-44bc-8023-31e9342c4f99",
+     "n": 121,
+     "gapP95": 33.4,
+     "gapMax": 4795,
+     "stalls": 107,
+     "skippedPresent": 0
+    }
+   ],
+   "droppedTotalSoFar": 8
+  }
+ ]
+}

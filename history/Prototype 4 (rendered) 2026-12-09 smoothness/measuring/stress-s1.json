@@ -1,0 +1,669 @@
+{
+ "label": "s1",
+ "minutes": 4,
+ "actions": 385,
+ "counts": {
+  "building:any": 11,
+  "building:building": 19,
+  "show:show": 154,
+  "show:any": 107,
+  "moving:any": 44,
+  "floor:any": 13,
+  "floor:floor": 37
+ },
+ "frames": 16162,
+ "p95": 16.8,
+ "max": 250.1,
+ "missed": 518,
+ "longTasks": 43,
+ "freezes100": 35,
+ "worst": [
+  269,
+  252,
+  215,
+  175,
+  174,
+  160,
+  155,
+  148
+ ],
+ "byCause": {
+  "IMG[src=\"plans/floor-0.jpg\"].onload  app.js:41827": [
+   141
+  ],
+  "render/layout other": [
+   122,
+   119,
+   126,
+   175,
+   115,
+   122
+  ],
+  "Promise.resolve  walkthrough.js:9867": [
+   252,
+   134,
+   101,
+   118,
+   112,
+   155,
+   144,
+   115,
+   135,
+   125,
+   116,
+   123,
+   113
+  ],
+  "FrameRequestCallback  :-1": [
+   269,
+   174,
+   127,
+   148,
+   131,
+   105,
+   131,
+   160,
+   111,
+   106,
+   121,
+   215,
+   110,
+   133,
+   106
+  ]
+ },
+ "errors": [],
+ "stuck": [],
+ "settleState": {
+  "mode": "show",
+  "wbusy": false,
+  "room": "bed04",
+  "videos": 8,
+  "playing": 0,
+  "flying": false,
+  "card": false,
+  "loading": false
+ },
+ "settleOk": true,
+ "backToOrbitOk": false,
+ "heapMB": [
+  8.3,
+  10.9
+ ],
+ "loaf": [
+  {
+   "t": 318,
+   "d": 141,
+   "block": 83,
+   "render": 1,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 132,
+     "f": "IMG[src=\"plans/floor-0.jpg\"].onload  app.js:41827",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 545,
+   "d": 122,
+   "block": 0,
+   "render": 1,
+   "layout": 0,
+   "scripts": []
+  },
+  {
+   "t": 780,
+   "d": 119,
+   "block": 0,
+   "render": 2,
+   "layout": 0,
+   "scripts": []
+  },
+  {
+   "t": 2637,
+   "d": 252,
+   "block": 136,
+   "render": 15,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 42,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 13,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 2912,
+   "d": 269,
+   "block": 0,
+   "render": 34,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 32,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 10192,
+   "d": 134,
+   "block": 70,
+   "render": 12,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 12,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 11,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 16244,
+   "d": 174,
+   "block": 99,
+   "render": 148,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 145,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 17008,
+   "d": 127,
+   "block": 76,
+   "render": 34,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 34,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 27,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 17440,
+   "d": 126,
+   "block": 0,
+   "render": 2,
+   "layout": 1,
+   "scripts": []
+  },
+  {
+   "t": 18441,
+   "d": 175,
+   "block": 0,
+   "render": 2,
+   "layout": 1,
+   "scripts": []
+  },
+  {
+   "t": 35578,
+   "d": 101,
+   "block": 51,
+   "render": 17,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 28,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 16,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 35987,
+   "d": 115,
+   "block": 0,
+   "render": 1,
+   "layout": 0,
+   "scripts": []
+  },
+  {
+   "t": 37138,
+   "d": 118,
+   "block": 56,
+   "render": 18,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 24,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 17,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 41550,
+   "d": 148,
+   "block": 0,
+   "render": 14,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 11,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 55073,
+   "d": 112,
+   "block": 57,
+   "render": 15,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 14,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 12,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 56233,
+   "d": 131,
+   "block": 72,
+   "render": 13,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 11,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 10,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 58301,
+   "d": 105,
+   "block": 47,
+   "render": 14,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 13,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 12,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 59230,
+   "d": 131,
+   "block": 66,
+   "render": 28,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 28,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 23,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 59612,
+   "d": 160,
+   "block": 110,
+   "render": 160,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 158,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 2
+    }
+   ]
+  },
+  {
+   "t": 61102,
+   "d": 155,
+   "block": 104,
+   "render": 16,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 15,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 13,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 84931,
+   "d": 144,
+   "block": 92,
+   "render": 14,
+   "layout": 2,
+   "scripts": [
+    {
+     "d": 13,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 11,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 96759,
+   "d": 115,
+   "block": 64,
+   "render": 14,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 12,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 12,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 99190,
+   "d": 135,
+   "block": 74,
+   "render": 15,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 14,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 13,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 107473,
+   "d": 125,
+   "block": 68,
+   "render": 14,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 12,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 11,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 115455,
+   "d": 111,
+   "block": 61,
+   "render": 12,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 10,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 8,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 116672,
+   "d": 106,
+   "block": 55,
+   "render": 15,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 13,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 8,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 118483,
+   "d": 121,
+   "block": 61,
+   "render": 11,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 10,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 8,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 119298,
+   "d": 215,
+   "block": 165,
+   "render": 141,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 141,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 7,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 138032,
+   "d": 116,
+   "block": 55,
+   "render": 14,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 13,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 12,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 138915,
+   "d": 110,
+   "block": 55,
+   "render": 9,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 8,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 7,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 148979,
+   "d": 133,
+   "block": 81,
+   "render": 23,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 21,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 10,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 159010,
+   "d": 123,
+   "block": 59,
+   "render": 18,
+   "layout": 1,
+   "scripts": [
+    {
+     "d": 25,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 16,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 164974,
+   "d": 122,
+   "block": 0,
+   "render": 5,
+   "layout": 1,
+   "scripts": []
+  },
+  {
+   "t": 194604,
+   "d": 106,
+   "block": 50,
+   "render": 15,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 14,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    },
+    {
+     "d": 9,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    }
+   ]
+  },
+  {
+   "t": 207012,
+   "d": 113,
+   "block": 52,
+   "render": 13,
+   "layout": 0,
+   "scripts": [
+    {
+     "d": 12,
+     "f": "Promise.resolve  walkthrough.js:9867",
+     "forced": 0
+    },
+    {
+     "d": 12,
+     "f": "FrameRequestCallback  :-1",
+     "forced": 0
+    }
+   ]
+  }
+ ]
+}

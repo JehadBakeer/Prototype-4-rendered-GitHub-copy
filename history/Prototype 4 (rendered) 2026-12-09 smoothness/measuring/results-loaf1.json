@@ -1,0 +1,659 @@
+{
+ "label": "loaf1",
+ "at": "2026-12-10T10:08:36.614Z",
+ "viewport": [
+  1536,
+  792
+ ],
+ "gpu": "ANGLE (AMD, AMD Radeon R7 M440 (0x00006900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "results": [
+  {
+   "name": "load+opening",
+   "ms": 24565,
+   "frames": 1046,
+   "p95": 16.8,
+   "max": 3715.7,
+   "late": 15,
+   "missed": 429,
+   "longTasks": 10,
+   "longMax": 3723,
+   "vids": [
+    {
+     "v": "orbit-video 8f6fddc4-9cd3-4026-90e3-2c69a337a251",
+     "n": 17,
+     "gapP95": 14800.9,
+     "gapMax": 14800.9,
+     "stalls": 16,
+     "skippedPresent": 0
+    },
+    {
+     "v": "flight-video opening.mp4",
+     "n": 711,
+     "gapP95": 16.9,
+     "gapMax": 266.7,
+     "stalls": 27,
+     "skippedPresent": 14
+    }
+   ],
+   "loaf": [
+    {
+     "t": 1174,
+     "d": 346,
+     "block": 272,
+     "render": 9,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 312,
+       "f": "Promise.resolve  live3d.js:4242",
+       "forced": 0
+      }
+     ]
+    },
+    {
+     "t": 3367,
+     "d": 169,
+     "block": 119,
+     "render": 0,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 168,
+       "f": "VIDEO#orbit-video.oncanplaythrough  :-1",
+       "forced": 0
+      }
+     ]
+    },
+    {
+     "t": 3539,
+     "d": 472,
+     "block": 422,
+     "render": 0,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 471,
+       "f": "TimerHandler:setTimeout work live3d.js:43275",
+       "forced": 0
+      }
+     ]
+    },
+    {
+     "t": 4011,
+     "d": 277,
+     "block": 226,
+     "render": 0,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 276,
+       "f": "TimerHandler:setTimeout work live3d.js:43275",
+       "forced": 0
+      }
+     ]
+    },
+    {
+     "t": 4288,
+     "d": 3724,
+     "block": 3674,
+     "render": 1,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 3723,
+       "f": "TimerHandler:setTimeout work live3d.js:43275",
+       "forced": 0
+      }
+     ]
+    },
+    {
+     "t": 8104,
+     "d": 339,
+     "block": 285,
+     "render": 0,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 334,
+       "f": "TimerHandler:setTimeout work live3d.js:43275",
+       "forced": 0
+      }
+     ]
+    },
+    {
+     "t": 8505,
+     "d": 178,
+     "block": 123,
+     "render": 0,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 173,
+       "f": "TimerHandler:setTimeout work live3d.js:43275",
+       "forced": 0
+      }
+     ]
+    },
+    {
+     "t": 8801,
+     "d": 1327,
+     "block": 0,
+     "render": 1,
+     "layout": 0,
+     "scripts": []
+    },
+    {
+     "t": 10268,
+     "d": 290,
+     "block": 0,
+     "render": 4,
+     "layout": 1,
+     "scripts": []
+    },
+    {
+     "t": 23639,
+     "d": 131,
+     "block": 69,
+     "render": 1,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 119,
+       "f": "IMG[src=\"plans/floor-0.jpg\"].onload  app.js:41827",
+       "forced": 0
+      }
+     ]
+    }
+   ],
+   "seek": {
+    "n": 16,
+    "p50": 46.1,
+    "p95": 347.1,
+    "max": 347.1,
+    "over17": 16
+   },
+   "droppedTotalSoFar": 16
+  },
+  {
+   "name": "orbit idle turn",
+   "ms": 4003,
+   "frames": 240,
+   "p95": 16.9,
+   "max": 17,
+   "late": 0,
+   "missed": 0,
+   "longTasks": 0,
+   "longMax": 0,
+   "vids": [
+    {
+     "v": "orbit-video 8f6fddc4-9cd3-4026-90e3-2c69a337a251",
+     "n": 83,
+     "gapP95": 73.4,
+     "gapMax": 91.6,
+     "stalls": 82,
+     "skippedPresent": 0
+    }
+   ],
+   "loaf": [],
+   "seek": {
+    "n": 81,
+    "p50": 47.2,
+    "p95": 73.7,
+    "max": 90.4,
+    "over17": 81
+   },
+   "droppedTotalSoFar": 16
+  },
+  {
+   "name": "orbit drag slow+glide",
+   "ms": 5616,
+   "frames": 325,
+   "p95": 16.9,
+   "max": 100.9,
+   "late": 7,
+   "missed": 12,
+   "longTasks": 1,
+   "longMax": 56,
+   "vids": [
+    {
+     "v": "orbit-video 8f6fddc4-9cd3-4026-90e3-2c69a337a251",
+     "n": 84,
+     "gapP95": 159.4,
+     "gapMax": 365.1,
+     "stalls": 83,
+     "skippedPresent": 0
+    }
+   ],
+   "loaf": [
+    {
+     "t": 143,
+     "d": 115,
+     "block": 0,
+     "render": 31,
+     "layout": 1,
+     "scripts": [
+      {
+       "d": 15,
+       "f": "FrameRequestCallback loop app.js:18856",
+       "forced": 0
+      },
+      {
+       "d": 12,
+       "f": "VideoFrameRequestCallback frameUp app.js:17523",
+       "forced": 1
+      },
+      {
+       "d": 9,
+       "f": "VIDEO#orbit-video.onseeked end app.js:11431",
+       "forced": 1
+      },
+      {
+       "d": 7,
+       "f": "VIDEO#orbit-video.onseeked end app.js:11431",
+       "forced": 1
+      }
+     ]
+    }
+   ],
+   "seek": {
+    "n": 84,
+    "p50": 42,
+    "p95": 107.3,
+    "max": 320.2,
+    "over17": 83
+   },
+   "droppedTotalSoFar": 0
+  },
+  {
+   "name": "orbit drag fast+glide",
+   "ms": 3450,
+   "frames": 181,
+   "p95": 33.4,
+   "max": 50.2,
+   "late": 20,
+   "missed": 26,
+   "longTasks": 0,
+   "longMax": 0,
+   "vids": [
+    {
+     "v": "orbit-video 8f6fddc4-9cd3-4026-90e3-2c69a337a251",
+     "n": 43,
+     "gapP95": 148.7,
+     "gapMax": 329.8,
+     "stalls": 42,
+     "skippedPresent": 0
+    }
+   ],
+   "loaf": [],
+   "seek": {
+    "n": 43,
+    "p50": 64.2,
+    "p95": 113.1,
+    "max": 134.9,
+    "over17": 42
+   },
+   "droppedTotalSoFar": 0
+  },
+  {
+   "name": "floor in",
+   "ms": 3621,
+   "frames": 198,
+   "p95": 16.9,
+   "max": 166.6,
+   "late": 6,
+   "missed": 19,
+   "longTasks": 1,
+   "longMax": 165,
+   "vids": [
+    {
+     "v": "orbit-video 8f6fddc4-9cd3-4026-90e3-2c69a337a251",
+     "n": 27,
+     "gapP95": 138.5,
+     "gapMax": 1553.9,
+     "stalls": 18,
+     "skippedPresent": 0
+    },
+    {
+     "v": "flight-video bf97d4d8-cf39-4799-b43e-e22070d794da",
+     "n": 89,
+     "gapP95": 16.9,
+     "gapMax": 800.4,
+     "stalls": 2,
+     "skippedPresent": 1
+    }
+   ],
+   "loaf": [
+    {
+     "t": 2479,
+     "d": 110,
+     "block": 0,
+     "render": 3,
+     "layout": 0,
+     "scripts": []
+    },
+    {
+     "t": 2667,
+     "d": 181,
+     "block": 126,
+     "render": 10,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 15,
+       "f": "Promise.resolve  walkthrough.js:9795",
+       "forced": 0
+      },
+      {
+       "d": 8,
+       "f": "FrameRequestCallback  :-1",
+       "forced": 0
+      }
+     ]
+    }
+   ],
+   "seek": {
+    "n": 26,
+    "p50": 26.4,
+    "p95": 58.7,
+    "max": 108.7,
+    "over17": 22
+   },
+   "droppedTotalSoFar": 0
+  },
+  {
+   "name": "floor switch",
+   "ms": 2165,
+   "frames": 115,
+   "p95": 17,
+   "max": 183,
+   "late": 3,
+   "missed": 15,
+   "longTasks": 3,
+   "longMax": 194,
+   "vids": [
+    {
+     "v": "flight-video switch-0-1.mp4",
+     "n": 44,
+     "gapP95": 16.9,
+     "gapMax": 286.8,
+     "stalls": 1,
+     "skippedPresent": 0
+    }
+   ],
+   "loaf": [
+    {
+     "t": 1159,
+     "d": 210,
+     "block": 156,
+     "render": 11,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 16,
+       "f": "Promise.resolve  walkthrough.js:9795",
+       "forced": 0
+      },
+      {
+       "d": 10,
+       "f": "FrameRequestCallback  :-1",
+       "forced": 0
+      }
+     ]
+    }
+   ],
+   "seek": {
+    "n": 1,
+    "p50": 30.2,
+    "p95": 30.2,
+    "max": 30.2,
+    "over17": 1
+   },
+   "droppedTotalSoFar": 0
+  },
+  {
+   "name": "floor switch back",
+   "ms": 2141,
+   "frames": 128,
+   "p95": 16.8,
+   "max": 17,
+   "late": 0,
+   "missed": 0,
+   "longTasks": 0,
+   "longMax": 0,
+   "vids": [
+    {
+     "v": "flight-video switch-1-0.mp4",
+     "n": 43,
+     "gapP95": 17,
+     "gapMax": 289.8,
+     "stalls": 2,
+     "skippedPresent": 1
+    }
+   ],
+   "loaf": [],
+   "seek": {
+    "n": 1,
+    "p50": 29.7,
+    "p95": 29.7,
+    "max": 29.7,
+    "over17": 1
+   },
+   "droppedTotalSoFar": 1
+  },
+  {
+   "name": "floor out",
+   "ms": 3220,
+   "frames": 193,
+   "p95": 16.9,
+   "max": 17,
+   "late": 0,
+   "missed": 0,
+   "longTasks": 0,
+   "longMax": 0,
+   "vids": [
+    {
+     "v": "orbit-video 8f6fddc4-9cd3-4026-90e3-2c69a337a251",
+     "n": 86,
+     "gapP95": 24.4,
+     "gapMax": 27.4,
+     "stalls": 4,
+     "skippedPresent": 1
+    },
+    {
+     "v": "flight-video bf97d4d8-cf39-4799-b43e-e22070d794da",
+     "n": 49,
+     "gapP95": 33.5,
+     "gapMax": 33.6,
+     "stalls": 40,
+     "skippedPresent": 40
+    }
+   ],
+   "loaf": [],
+   "seek": {
+    "n": 87,
+    "p50": 18.3,
+    "p95": 24,
+    "max": 29.6,
+    "over17": 53
+   },
+   "droppedTotalSoFar": 8
+  },
+  {
+   "name": "room card",
+   "ms": 1356,
+   "frames": 43,
+   "p95": 100,
+   "max": 249.8,
+   "late": 12,
+   "missed": 38,
+   "longTasks": 2,
+   "longMax": 235,
+   "vids": [],
+   "loaf": [
+    {
+     "t": 209,
+     "d": 131,
+     "block": 0,
+     "render": 6,
+     "layout": 1,
+     "scripts": []
+    },
+    {
+     "t": 360,
+     "d": 108,
+     "block": 0,
+     "render": 3,
+     "layout": 0,
+     "scripts": []
+    },
+    {
+     "t": 469,
+     "d": 283,
+     "block": 220,
+     "render": 34,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 31,
+       "f": "FrameRequestCallback  :-1",
+       "forced": 0
+      },
+      {
+       "d": 14,
+       "f": "Promise.resolve  walkthrough.js:9795",
+       "forced": 0
+      }
+     ]
+    }
+   ],
+   "droppedTotalSoFar": 1
+  },
+  {
+   "name": "enter stop",
+   "ms": 2106,
+   "frames": 103,
+   "p95": 33.5,
+   "max": 133.2,
+   "late": 11,
+   "missed": 23,
+   "longTasks": 1,
+   "longMax": 132,
+   "vids": [],
+   "loaf": [
+    {
+     "t": 437,
+     "d": 127,
+     "block": 77,
+     "render": 127,
+     "layout": 5,
+     "scripts": []
+    },
+    {
+     "t": 1030,
+     "d": 119,
+     "block": 0,
+     "render": 2,
+     "layout": 0,
+     "scripts": []
+    }
+   ],
+   "droppedTotalSoFar": 1
+  },
+  {
+   "name": "panorama drag",
+   "ms": 3593,
+   "frames": 184,
+   "p95": 33.3,
+   "max": 249.9,
+   "late": 16,
+   "missed": 32,
+   "longTasks": 3,
+   "longMax": 251,
+   "vids": [],
+   "loaf": [
+    {
+     "t": 1823,
+     "d": 266,
+     "block": 215,
+     "render": 13,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 13,
+       "f": "Promise.resolve  walkthrough.js:9795",
+       "forced": 0
+      },
+      {
+       "d": 12,
+       "f": "FrameRequestCallback  :-1",
+       "forced": 0
+      }
+     ]
+    }
+   ],
+   "droppedTotalSoFar": 1
+  },
+  {
+   "name": "minimap trip",
+   "ms": 9396,
+   "frames": 517,
+   "p95": 16.9,
+   "max": 433.2,
+   "late": 3,
+   "missed": 47,
+   "longTasks": 1,
+   "longMax": 439,
+   "vids": [
+    {
+     "v": "on b4b25545-d778-41b5-952e-bdaad0735d9f",
+     "n": 107,
+     "gapP95": 33.4,
+     "gapMax": 50,
+     "stalls": 95,
+     "skippedPresent": 0
+    },
+    {
+     "v": "on fdeb5042-e341-4503-bd22-86703f112017",
+     "n": 121,
+     "gapP95": 33.4,
+     "gapMax": 4652.5,
+     "stalls": 107,
+     "skippedPresent": 0
+    }
+   ],
+   "loaf": [
+    {
+     "t": 266,
+     "d": 445,
+     "block": 391,
+     "render": 1,
+     "layout": 0,
+     "scripts": [
+      {
+       "d": 250,
+       "f": "Promise.resolve  walkthrough.js:9795",
+       "forced": 0
+      }
+     ]
+    },
+    {
+     "t": 731,
+     "d": 295,
+     "block": 0,
+     "render": 2,
+     "layout": 0,
+     "scripts": []
+    },
+    {
+     "t": 8592,
+     "d": 106,
+     "block": 0,
+     "render": 2,
+     "layout": 0,
+     "scripts": []
+    }
+   ],
+   "droppedTotalSoFar": 1
+  }
+ ]
+}

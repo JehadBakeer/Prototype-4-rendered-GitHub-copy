@@ -1,0 +1,1639 @@
+/* Prototype 4 (rendered): the live site (Prototype 4 (live), homes/wareef-a28) with its 3D swapped for pictures and films
+   made from it (2026-12-04, owner: "the goal for the rendered site is to be exactly like the live site but have it pre
+   rendered"). The page, its buttons, texts and Arabic are the live site's; what the live site draws in 3D comes from:
+     Orbit      orbit.mp4, one full turn of the live orbit (its centring slide included) at 60 frames a second. Under the
+                picture each frame carries the floors' hit boxes in flat colours (which floor is under the pointer) and,
+                for each floor, the light the live site's glow adds to it (the lit frame less the unlit one), so the
+                floor pointed at lights exactly as on the live site: gold walls and slabs, bright glass, the gold band.
+                The tip and its leader line stand where the live site puts them (orbit.json tips).
+     Flights    flights\: the live camera's flight from the orbit into each floor's plan and back out, all from one
+                angle, the street side (owner: "make it one angle to make the project as small as possible"). A click
+                turns the orbit the short way to that angle, then the flight plays; the way out flies back to it and
+                hands over to the orbit film on the frame it ends on, picking up speed as the live orbit does.
+     Plans      plans\, each the last frame of its flight in, with the rooms' shapes and dots.
+     Stops      the walkthrough (walkthrough.js): 360° pictures with a film for each move (first floor so far).
+   Between a plan and a stop it is a plain fade (owner: "dont do flights in and out of rooms to floor plan keep those a
+   fade in/out"). */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const app = $('app');
+  const stage = $('stage');
+  const view = $('view');
+  const shapes = $('plan-shapes');
+  const markersBox = $('markers');
+  const veil = $('veil');
+  const tip = $('tip');
+  const leader = $('leader');
+  const cursor = $('cursor');
+  const SVG = 'http://www.w3.org/2000/svg';
+  const fromFile = location.protocol === 'file:';
+  const DOUBLE_CLICK = 450; // tour.js
+  const ORBIT_HURRY = 0.6; // tour.js: the Orbit button's pace
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+  const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+
+  const loadData = (name) => (fromFile && window.SITE_DATA ? Promise.resolve(window.SITE_DATA[name])
+    : fetch(`${name}.json`, { cache: 'no-cache' }).then((r) => r.json()).catch(() => window.SITE_DATA && window.SITE_DATA[name]));
+  let orbit = null;
+  let plans = null;
+  let photos = {};
+  let tour = null;
+  let flights = null;
+
+  /* Modes as the live site's (tour.js setMode): building (the orbit), floor (a plan), show (a stop), moving (a flight). */
+  let mode = 'building';
+  let busy = false;
+  /* Start walkthrough stays hidden until the opening film has ended and the orbit film has taken over (2026-12-09). */
+  let openingOver = false;
+  const setMode = (next) => {
+    mode = next;
+    app.dataset.mode = next;
+    $('floor-index').hidden = $('prompt').hidden = $('legal').hidden = true;
+    $('start-walk').hidden = next !== 'building' || !openingOver;
+    $('orbit-scrub').hidden = next !== 'building';
+    $('unit').hidden = next !== 'floor';
+    markersBox.hidden = next !== 'floor';
+    if (next !== 'building') setHover(null);
+    syncOrbitButton();
+  };
+  /* The Whole house view button hides at the orbit itself (tour.js goToOrbit). */
+  const syncOrbitButton = () => $('to-orbit').setAttribute('aria-disabled', String(mode === 'building' && !busy));
+
+  /* The live veil (tour.js fade), for the plain fades. */
+  const fadeVeil = (from, to, ms) => veil.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+  const fadeThrough = async (work) => {
+    app.classList.add('flying');
+    await fadeVeil(0, 1, 260);
+    await work();
+    await frame();
+    await fadeVeil(1, 0, 320);
+    veil.getAnimations().forEach((a) => a.cancel());
+    app.classList.remove('flying');
+  };
+
+  /* ---------- Placing pictures on the stage ---------- */
+  const stageBox = () => stage.getBoundingClientRect();
+  /* The orbit fills the stage (never cropping more than about a third of its width); a plan fits inside it. */
+  const coverPlace = (w, h) => {
+    const box = stageBox();
+    let scale = Math.max(box.width / w, box.height / h);
+    if (w * scale * 0.64 > box.width) scale = box.width / (w * 0.64);
+    return { x: (box.width - w * scale) / 2, y: (box.height - h * scale) / 2, w: w * scale, h: h * scale };
+  };
+  const containPlace = (w, h) => {
+    const box = stageBox();
+    /* Fitted inside, or filling the screen where that crops next to nothing (the plans' rooms reach 2% from their sides). */
+    const scale = Math.min(Math.max(box.width / w, box.height / h), Math.min(box.width / w, box.height / h) * 1.03);
+    return { x: (box.width - w * scale) / 2, y: (box.height - h * scale) / 2, w: w * scale, h: h * scale };
+  };
+  const orbitPlace = () => coverPlace(orbit.width, orbit.height);
+  /* The plan sized as the live plan is: by the screen's height alone, its picture 1.089 times as tall as the screen and
+     centred, the sides cropped on a narrower screen (measured side by side, 2026-12-04, at 1530 x 790 and 1146 x 790:
+     the live plan's rooms sit where this puts them, within a few pixels). */
+  const PLAN_ZOOM = 1.0894;
+  const planPlace = () => {
+    const box = stageBox();
+    /* Never narrower than the screen (2026-12-07, owner: "why is there side bars"): on a wide screen the plan and its
+       films are made wide enough to reach both sides, rather than leaving bars of blurred ground beside them. */
+    const scale = Math.max((box.height * PLAN_ZOOM) / plans.height, box.width / plans.width);
+    const w = plans.width * scale;
+    const h = plans.height * scale;
+    return { x: (box.width - w) / 2, y: (box.height - h) / 2, w, h };
+  };
+  const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
+
+  /* The plan's own blurred ground fills the stage round the plan picture, as the live plan's ground reaches the screen's
+     edges whatever its shape. */
+  const planFill = Object.assign(document.createElement('div'), { className: 'plan-fill' });
+  /* The plan's blurred ground: blurred once into a small picture (about 200 px wide) and shown scaled up, so the
+     graphics card does not blur the whole screen again on every frame its fade changes (it was a CSS blur of 28 px). */
+  const bakedFills = new Map();
+  const bakeFill = (f, img) => {
+    if (bakedFills.has(f.level) || !img || !img.naturalWidth) return;
+    const w = 200;
+    const h = Math.round((w * img.naturalHeight) / img.naturalWidth);
+    const scale = w / Math.max(1, stageBox().width || 1530);
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    const x = c.getContext('2d');
+    x.filter = `blur(${(28 * scale).toFixed(2)}px) brightness(0.92)`;
+    const pad = Math.ceil(28 * scale * 2);
+    x.drawImage(img, -pad, -pad, w + pad * 2, h + pad * 2);
+    bakedFills.set(f.level, c.toDataURL('image/jpeg', 0.9));
+  };
+  const setPlanFill = (f, opacity) => {
+    if (f) {
+      const baked = bakedFills.get(f.level);
+      planFill.classList.toggle('baked', !!baked);
+      planFill.style.backgroundImage = `url("${baked || f.image}")`;
+    }
+    const o = String(opacity);
+    if (planFill.style.opacity !== o) planFill.style.opacity = o;
+  };
+
+  /* ---------- The orbit film (2026-12-05, owner: "I want the orbit to be a video that is rendered like the rest of the
+     site ... Load that video when the site starts, fully"): one film, orbit.mp4, fetched whole before the orbit shows and
+     played by the browser for the slow turn. Turning by hand is the scrub (owner, 2026-12-05: "make the scrub interactable
+     from anywhere"): a drag anywhere on the orbit, or on the scrub bar, puts the film straight on the angle asked for.
+     (orbit-reverse.mp4, the film backwards for a drag that played it in reverse, is no longer needed.) ---------- */
+  const video = $('orbit-video');
+  const frameBox = $('orbit-frame');
+  const placeVideo = () => {
+    if (!orbit) return;
+    const at = orbitPlace();
+    Object.assign(frameBox.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` });
+    Object.assign(video.style, { width: `${at.w}px`, height: `${at.h}px` });
+  };
+  const duration = () => orbit.seconds;
+  const wrapTime = (t) => ((t % duration()) + duration()) % duration();
+  const RATE = { min: 1 / 16, max: 6 };
+  const active = video;
+  /* The film's time of the frame on screen (from the film itself, as each frame goes up). */
+  let shownTime = 0;
+  const filmTimeNow = () => shownTime;
+  const forwardTime = (film, t) => wrapTime(t);
+  const show = () => {};
+  const pauseFilms = () => { if (!video.paused) video.pause(); };
+  /* The forward film, still, on time t (for the flights, which start and end on known frames). */
+  const holdAt = (t) => new Promise((done) => {
+    pauseFilms();
+    switching = null;
+    show(video);
+    shownTime = wrapTime(t);
+    if (Math.abs(video.currentTime - shownTime) < 0.25 / orbit.fps && !video.seeking) { done(); return; }
+    video.currentTime = shownTime + 0.25 / orbit.fps;
+    let finished = false;
+    const end = () => { if (finished) return; finished = true; done(); };
+    video.addEventListener('seeked', end, { once: true });
+    setTimeout(end, 600);
+  });
+  let switching = null;
+  /* Plays the slow turn at v film-seconds a second (still at 0). */
+  const drive = (v) => {
+    if (switching) return;
+    if (v < RATE.min * 0.5) { pauseFilms(); return; }
+    const rate = clamp(v, RATE.min, RATE.max);
+    if (Math.abs(active.playbackRate - rate) > 0.01) active.playbackRate = rate;
+    if (active.paused) active.play().catch(() => {});
+  };
+
+  /* ---------- The scrub bar (2026-12-05, owner: "add a scrub"): its handle stands at the film's angle and moves as the
+     house turns; dragging it puts the forward film on that angle (a seek, one at a time, always to the latest place
+     asked for). Letting go, the turn waits 4 s and picks up over 2 s, as after a drag on the house. ---------- */
+  const scrubBox = $('orbit-scrub');
+  const scrubRange = $('orbit-scrub-range');
+  let scrubbing = false;
+  let scrubSeek = { busy: false, want: null };
+  const showScrub = () => {
+    const at = (shownTime / duration()) * 100;
+    scrubRange.style.setProperty('--at', `${at}%`);
+    if (!scrubbing) scrubRange.value = String(Math.round(shownTime * orbit.fps));
+  };
+  const seekScrub = () => {
+    if (scrubSeek.busy || scrubSeek.want === null) return;
+    const target = scrubSeek.want;
+    scrubSeek.want = null;
+    scrubSeek.busy = true;
+    pauseFilms();
+    switching = null;
+    show(video);
+    video.currentTime = target + 0.25 / orbit.fps;
+    let finished = false;
+    const end = () => {
+      if (finished) return;
+      finished = true;
+      scrubSeek.busy = false;
+      shownTime = target;
+      showScrub();
+      drawGlow();
+      placeTip();
+      seekScrub();
+    };
+    video.addEventListener('seeked', end, { once: true });
+    setTimeout(end, 600);
+  };
+  let scrubLast = null;
+  const scrubTo = (frameNumber) => {
+    const want = wrapTime(Math.round(frameNumber) / orbit.fps);
+    /* Already on (or on its way to) that frame: no new seek. */
+    if (scrubLast !== null && Math.abs(want - scrubLast) < 0.5 / orbit.fps) return;
+    scrubLast = want;
+    scrubSeek.want = want;
+    seekScrub();
+  };
+  /* The frame count of a full turn, and how many frames a pixel of drag anywhere is: as the live site's OrbitControls,
+     one stage height of drag is one whole turn (owner, 2026-12-05: "do one to four now", item 1; 0.46 deg a pixel at
+     790 px). The scrub bar keeps its own: its width is the whole turn. */
+  const turnFrames = () => Math.round(duration() * orbit.fps);
+  const framesPerPixel = () => turnFrames() / Math.max(200, stageBox().height || 790);
+  /* The most the film turns from one shown frame to the next (item 2): 5 degrees, so even a very fast flick moves in
+     even steps. */
+  const MAX_STEP_DEG = 5;
+  /* The eased turn (owner, 2026-12-05: "add the easing"): the hand, on the bar or anywhere on the orbit, sets where the
+     turn is going (goal, in frames, not wrapped); the film follows it as the live site's OrbitControls damping does,
+     catching up 0.03 of what is left each 60th of a second while the hand drags (owner, 2026-12-05: "make it ease more"; the live site's is 0.05) and 0.05 in the coast after ("the coast isn't an issue"), and coasts to a stop after the hand lets go. The 1.5 s wait
+     before the slow turn starts again is counted from when the coast ends. */
+  const turn = { cur: 0, goal: 0, on: false };
+  const startTurn = () => {
+    if (turn.on) return;
+    scrubLast = null;
+    turn.cur = shownTime * orbit.fps;
+    turn.goal = turn.cur;
+    turn.on = true;
+  };
+  const scrubEnd = () => {
+    if (!scrubbing) return;
+    scrubbing = false;
+  };
+  scrubRange.addEventListener('pointerdown', () => {
+    if (mode !== 'building' || busy) return;
+    scrubbing = true;
+    pending = 0;
+    speed = 0;
+    resumeAt = Infinity;
+    setHover(null);
+  });
+  scrubRange.addEventListener('input', () => {
+    if (mode !== 'building' || busy) return;
+    pending = 0;
+    speed = 0;
+    resumeAt = Infinity;
+    startTurn();
+    /* The handle's place as an angle, taken the near way round from where the turn is going. */
+    const at = Number(scrubRange.value);
+    turn.goal = at + turnFrames() * Math.round((turn.goal - at) / turnFrames());
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture', 'change'].forEach((type) => scrubRange.addEventListener(type, scrubEnd));
+
+  /* ---------- The floor pointed at: its glow, its tip and the leader line (tour.js setHoverFloor), drawn live ---------- */
+  const live = window.Live3D || null;
+  let liveOk = false;
+  let hoverLevel = null;
+  const detailsOf = (level) => SITE.floors[level] || {};
+  const glows = [0, 0, 0];
+  const glowTargets = [0, 0, 0];
+  function setHover(level) {
+    if (hoverLevel === level) return;
+    hoverLevel = level;
+    glowTargets.fill(0);
+    tip.hidden = level === null;
+    leader.toggleAttribute('hidden', level === null);
+    if (level === null) return;
+    glowTargets[level] = 1;
+    const d = detailsOf(level);
+    $('tip-number').textContent = d.number;
+    $('tip-name').textContent = d.name;
+    $('tip-meta').textContent = `${d.beds} bed · ${d.baths} bath · ${d.area} m²`;
+    $('tip-status').textContent = d.status;
+    placeTip();
+    preloadFlight(level);
+  }
+  /* The tip sits up and to the right of a dot on the floor's front corner, a fine line out to the box's bottom corner. */
+  function placeTip() {
+    if (hoverLevel === null) return;
+    let spot = liveOk ? live.tipOf(hoverLevel, filmTimeNow()) : null;
+    if (!spot && orbit.tips && orbit.tips.length) {
+      const n = orbit.tips.length;
+      const sample = orbit.tips[Math.round((filmTimeNow() / duration()) * n) % n];
+      spot = sample && sample[hoverLevel];
+    }
+    if (!spot) return;
+    const at = orbitPlace();
+    const box = stageBox();
+    const anchorX = at.x + spot[0] * at.w;
+    const anchorY = at.y + spot[1] * at.h;
+    const tipWidth = tip.offsetWidth;
+    const tipHeight = tip.offsetHeight;
+    const tipX = clamp(anchorX + 64, 12, box.width - tipWidth - 12);
+    const tipY = clamp(anchorY - 64 - tipHeight, 16, box.height - tipHeight - 16);
+    tip.style.transform = `translate(${tipX}px, ${tipY}px)`;
+    const cornerY = tipY + tipHeight;
+    $('leader-line').setAttribute('points', `${anchorX},${anchorY} ${anchorX + (tipX - anchorX) * 0.55},${cornerY} ${tipX},${cornerY}`);
+    $('leader-dot').setAttribute('cx', anchorX);
+    $('leader-dot').setAttribute('cy', anchorY);
+  }
+  /* The floor under a point of the screen, in the frame on screen: a raycast at the live site's hit boxes round each floor. */
+  const floorAt = (clientX, clientY) => {
+    if (!orbit || !liveOk) return null;
+    const box = stageBox();
+    const at = orbitPlace();
+    return live.pickOrbit((clientX - box.left - at.x) / at.w, (clientY - box.top - at.y) / at.h, filmTimeNow());
+  };
+  /* The lit floor drawn for the frame on screen (only while one glows or fades). */
+  let glowDrawn = false;
+  const drawGlow = () => {
+    if (!liveOk) return;
+    const on = (mode === 'building' || gliding) && glows.some((g) => g > 0);
+    if (!on) {
+      if (glowDrawn) { live.clear(); glowDrawn = false; }
+      return;
+    }
+    live.drawOrbit(filmTimeNow(), glows, orbitPlace());
+    glowDrawn = true;
+  };
+
+  /* Every frame either film puts on screen: its time noted, the lit floor and the tip moved with it. */
+  let pointer = null;
+  let drag = null;
+  let frameNo = 0;
+  const onFrame = (film) => function frameUp(now, meta) {
+    if (film === active && !switching && (mode === 'building' || gliding)) {
+      frameNo += 1;
+      shownTime = forwardTime(film, meta.mediaTime);
+      showScrub();
+      if (pointer && !drag && !busy && frameNo % 4 === 0) setHover(floorAt(pointer.x, pointer.y));
+      drawGlow();
+      placeTip();
+    }
+    film.requestVideoFrameCallback(frameUp);
+  };
+
+  /* ---------- The turn, as the live orbit feels (ORBIT: 55 s round, waits 4 s after a drag, picks up over 2 s; the drag
+     through OrbitControls' damping): the hand's movement is taken up a share at a time, and that becomes how fast the
+     film plays, forward or in reverse ---------- */
+  /* The wait after a drag or the coast before the slow turn starts again: 1.5 s (owner, 2026-12-05: "make the pause
+     after gliding less 1-2 secs max"; the live site's is 4 s). */
+  const RESUME_MS = 1500;
+  const EASE_SECONDS = 2;
+  let speed = 0;
+  let pending = 0;
+  let resumeAt = 0;
+  let last = performance.now();
+  let gliding = null;
+  let autoAt = null;
+  let autoTick = -1;
+  let loopTick = 0;
+  /* Read-only state for measuring. */
+  window.orbitState = () => ({ shownTime, pending, speed, active: 'forward', rate: active.playbackRate, paused: active.paused && autoAt === null, switching: !!switching });
+  const loop = (now) => {
+    const dt = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    if (orbit && gliding) {
+      /* The quick turn before a floor's flight: the film scrubbed along the eased path to the angle the flight starts
+         from (the way the scrub bar moves it), then held on its exact frame. */
+      const t = Math.min(1, (now - gliding.start) / gliding.ms);
+      if (t >= 1) {
+        if (!scrubSeek.busy) {
+          const { to, done } = gliding;
+          gliding = null;
+          holdAt(to).then(done);
+        }
+      } else {
+        pauseFilms();
+        scrubTo((gliding.from + gliding.by * smoother(t)) * orbit.fps);
+      }
+    } else if (mode === 'building' && orbit && !busy) {
+      const held = (drag && drag.moved) || scrubbing;
+      if (turn.on) {
+        /* Scrubbing, on the bar or anywhere on the orbit: the film eased toward the hand, then coasting to a stop. */
+        const maxStep = (MAX_STEP_DEG / 360) * turnFrames() * Math.max(1, dt * 60);
+        /* Less ease both ways (2026-12-07, owner: "make the glide less floaty", then "more responsive, the ease in and
+           out lower"): the film takes up 0.12 of what is left each 60th of a second while the hand drags (it was 0.03)
+           and 0.15 in the coast after (it was 0.05). */
+        const step = clamp((turn.goal - turn.cur) * (1 - Math.pow(held ? 0.97 : 0.95, dt * 60)), -maxStep, maxStep);
+        turn.cur += step;
+        if (!held && Math.abs(turn.goal - turn.cur) < 0.5) {
+          turn.cur = turn.goal;
+          turn.on = false;
+          resumeAt = now + RESUME_MS;
+        }
+        scrubTo(turn.cur);
+        speed = 0;
+        autoAt = null;
+        drive(0);
+      } else if (held) {
+        speed = 0;
+        autoAt = null;
+        drive(0);
+      } else {
+        /* The film by itself: still for 1.5 s after a drag, then picking up to full speed over 2 s. Stepped frame by frame
+           (a seek each screen frame, as the scrub), not played: the 120 fps film (owner, 2026-12-05: "render the house
+           orbit at 480p and twice the frame rate"), played, put up only about 30 pictures a second on a 60 Hz screen. */
+        speed = now < resumeAt ? 0 : Math.min(1, speed + dt / EASE_SECONDS);
+        if (speed > 0) {
+          if (autoAt === null || autoTick !== loopTick - 1) { autoAt = shownTime * orbit.fps; scrubLast = null; }
+          autoAt = (autoAt + speed * dt * orbit.fps) % turnFrames();
+          autoTick = loopTick;
+          pauseFilms();
+          scrubTo(autoAt);
+        } else {
+          autoAt = null;
+          drive(0);
+        }
+      }
+    }
+    loopTick += 1;
+    if (orbit) {
+      let moving = false;
+      for (let i = 0; i < 3; i += 1) {
+        if (glows[i] === glowTargets[i]) continue;
+        glows[i] += (glowTargets[i] - glows[i]) * (1 - Math.pow(0.82, dt * 60));
+        if (Math.abs(glows[i] - glowTargets[i]) < 0.01) glows[i] = glowTargets[i];
+        moving = true;
+      }
+      /* The film still (no frames coming up): the fading glow drawn here instead. */
+      if (moving && active.paused) drawGlow();
+    }
+    if (mode === 'floor' && liveOk && (live.mistOn() || mistWanted)) mistWanted = live.drawPlan(now);
+    if (flightRun) flightRun(now);
+    requestAnimationFrame(loop);
+  };
+  let mistWanted = false;
+
+  view.addEventListener('pointerdown', (event) => {
+    if (mode !== 'building' || busy) return;
+    drag = { x: event.clientX, from: null, moved: false, id: event.pointerId };
+    view.setPointerCapture(event.pointerId);
+  });
+  view.addEventListener('pointermove', (event) => {
+    if (mode !== 'building' || !orbit) return;
+    if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
+    if (drag && event.pointerId === drag.id) {
+      if (!drag.moved && Math.abs(event.clientX - drag.x) > 6) {
+        drag.moved = true;
+        app.classList.add('dragging');
+        setHover(null);
+      }
+      /* A drag anywhere on the orbit is the scrub bar's handle dragged by the same distance (owner, 2026-12-05: "make the
+         scrub interactable from anywhere so if i click and drag it works even if not on the scrub"). */
+      if (drag.moved) {
+        pending = 0;
+        resumeAt = Infinity;
+        startTurn();
+        /* From where the turn was going when the hand took hold (mid-coast too). */
+        if (drag.from === null) drag.from = turn.goal;
+        turn.goal = drag.from + (event.clientX - drag.x) * framesPerPixel();      }
+      return;
+    }
+    if (pointer && !busy) setHover(floorAt(pointer.x, pointer.y));
+  });
+  const endDrag = (event) => {
+    if (!drag) return;
+    const press = drag;
+    drag = null;
+    app.classList.remove('dragging');
+    if (!press.moved && event && event.type === 'pointerup') {
+      const level = floorAt(event.clientX, event.clientY);
+      if (level !== null) enterFloor(level);
+      return;
+    }
+    /* The coast carries on; the wait before the slow turn starts when it ends (see loop). */
+    if (!turn.on) resumeAt = performance.now() + RESUME_MS;
+  };
+  view.addEventListener('pointerup', endDrag);
+  view.addEventListener('pointercancel', endDrag);
+  view.addEventListener('pointerleave', () => { pointer = null; if (mode === 'building') setHover(null); });
+
+  /* ---------- The flights between the orbit and a plan (flights\) ---------- */
+  const flightBox = $('flight-frame');
+  const flightVideo = $('flight-video');
+  let flightRun = null;
+  let entered = null; // the flight a plan was come into by: { level, k }
+  const flightsOf = (level) => (flights && flights.levels && flights.levels[level]) || [];
+  /* The flight in that starts nearest the orbit's angle now, and how far the film is from it (seconds, either way). */
+  const nearestFlight = (level) => {
+    const list = flightsOf(level);
+    if (!list.length) return null;
+    const now = filmTimeNow();
+    const D = duration();
+    let best = null;
+    list.forEach((item) => {
+      let by = (((item.startTime - now) % D) + D) % D;
+      if (by > D / 2) by -= D;
+      if (!best || Math.abs(by) < Math.abs(best.by)) best = { item, by };
+    });
+    return best;
+  };
+  /* The films between the orbit and the plans, and between the plans, kept in memory once fetched (owner, 2026-12-05:
+     "make the process of loading potential next steps in the meantime"), one at a time after the orbit is up. */
+  const filmUrls = new Map();
+  const filmJobs = new Map();
+  const keepFilm = (src) => {
+    if (!src || filmUrls.has(src)) return Promise.resolve();
+    if (!filmJobs.has(src)) filmJobs.set(src, fetch(src).then((r) => (r.ok ? r.blob() : null)).then((blob) => { if (blob) filmUrls.set(src, URL.createObjectURL(blob)); }).catch(() => {}).finally(() => filmJobs.delete(src)));
+    return filmJobs.get(src);
+  };
+  const keepFilms = async (list) => { for (const src of list) { await keepFilm(src); await frame(); } };
+  /* A flight is ready once the whole of it can play through without waiting (they are 2 to 3 MB). */
+  let flightLoading = null;
+  const loadFlight = (src) => {
+    const b = flightVideo.buffered;
+    if (flightVideo.dataset.src === src && flightVideo.readyState >= 2 && (flightVideo.readyState >= 4 || (b.length && b.end(b.length - 1) >= flightVideo.duration - 0.05))) return Promise.resolve(true);
+    if (flightLoading && flightLoading.src === src) return flightLoading.promise;
+    flightVideo.dataset.src = src;
+    const promise = new Promise((done) => {
+      const ok = () => { off(); done(true); };
+      const bad = () => { off(); done(false); };
+      const off = () => { flightVideo.removeEventListener('canplaythrough', ok); flightVideo.removeEventListener('error', bad); if (flightLoading && flightLoading.src === src) flightLoading = null; };
+      flightVideo.addEventListener('canplaythrough', ok);
+      flightVideo.addEventListener('error', bad);
+      flightVideo.src = filmUrls.get(src) || src;
+      flightVideo.load();
+    });
+    flightLoading = { src, promise };
+    return promise;
+  };
+  function preloadFlight(level) {
+    if (busy || mode !== 'building') return;
+    const near = nearestFlight(level);
+    if (near && flightVideo.dataset.src !== near.item.in) loadFlight(near.item.in);
+  }
+  /* Placed by a transform on the graphics card (no layout each frame). */
+  const placeFlight = (at) => {
+    const w = flights.width || 1600;
+    const h = flights.height || 900;
+    Object.assign(flightVideo.style, { left: '0px', top: '0px', width: `${w}px`, height: `${h}px`, transformOrigin: '0 0', transform: `translate(${at.x}px, ${at.y}px) scale(${at.w / w}, ${at.h / h})` });
+  };
+  /* Plays a flight: its picture slides from where the orbit sits on the screen to where the plan does (or back), as the
+     camera flies, placed for each frame as that frame goes up (so the slide and the picture never drift apart). It is
+     shown only from its first frame on, and onFirst runs then, so the hand-over never shows a gap or a black frame. */
+  let flightToken = 0;
+  const playFlight = (src, { moveFrames = 1, toPlan, rate = 1, onFirst, from: fromAt, to: toAt, fill = true, dissolve = 0 }) => new Promise(async (done) => {
+    const token = (flightToken += 1);
+    const loaded = await loadFlight(src);
+    if (!loaded || token !== flightToken) { done(false); return; }
+    if (flightVideo.currentTime !== 0) {
+      flightVideo.currentTime = 0;
+      await new Promise((ok) => flightVideo.addEventListener('seeked', ok, { once: true }));
+    }
+    flightVideo.playbackRate = rate;
+    const fps = flights.fps || 60;
+    const from = fromAt || (toPlan ? orbitPlace() : planPlace());
+    const to = toAt || (toPlan ? planPlace() : orbitPlace());
+    placeFlight(from);
+    flightBox.style.opacity = '0';
+    flightBox.hidden = false;
+    let first = true;
+    const onVideoFrame = (now, meta) => {
+      if (token !== flightToken) return;
+      const t = smoother(clamp((meta.mediaTime * fps) / moveFrames, 0, 1));
+      placeFlight(mix(from, to, t));
+      if (fill) setPlanFill(null, toPlan ? clamp((t - 0.6) / 0.4, 0, 1) : clamp(1 - t / 0.4, 0, 1));
+      if (first) {
+        first = false;
+        flightBox.style.opacity = '1';
+        /* dissolve: ms over which the film fades in over the picture under it (the live site's releaseStill). */
+        if (dissolve) flightBox.animate([{ opacity: 0 }, { opacity: 1 }], { duration: dissolve, easing: 'linear' });
+        if (onFirst) onFirst();
+      }
+      flightVideo.requestVideoFrameCallback(onVideoFrame);
+    };
+    flightVideo.requestVideoFrameCallback(onVideoFrame);
+    flightVideo.onended = () => { flightVideo.onended = null; done(token === flightToken); };
+    flightVideo.play().catch(() => done(false));
+  });
+  const hideFlight = () => { flightToken += 1; flightBox.hidden = true; flightBox.style.opacity = ''; flightVideo.pause(); flightVideo.onended = null; };
+
+  /* The floor switches play from video elements of their own, one per film, loaded once and kept on their first frame
+     (2026-12-07, owner: "it still freezes then shows the destination"): they used to borrow the flights' video, so every
+     click first reloaded the switch film into it (and a plan reloads the way-out flight into it as soon as it opens), and
+     on a busy PC the plan sat still for that load, and again between the two films of Ground <-> Roof Annex. */
+  const switchVideos = new Map();
+  const switchVideo = (src) => {
+    let el = switchVideos.get(src);
+    if (el) return el;
+    el = Object.assign(document.createElement('video'), { className: 'flight-video', muted: true, playsInline: true, preload: 'auto', disablePictureInPicture: true });
+    el.setAttribute('aria-hidden', 'true');
+    el.style.visibility = 'hidden';
+    el.ready = new Promise((done) => {
+      el.addEventListener('canplaythrough', () => done(true), { once: true });
+      el.addEventListener('error', () => done(false), { once: true });
+    });
+    el.src = src;
+    flightBox.append(el);
+    switchVideos.set(src, el);
+    return el;
+  };
+  const readySwitches = () => ((flights && flights.switches) || []).forEach((s) => switchVideo(s.file));
+  const placeSwitch = (el, at) => {
+    const w = flights.width || 1600;
+    const h = flights.height || 900;
+    Object.assign(el.style, { left: '0px', top: '0px', width: `${w}px`, height: `${h}px`, transformOrigin: '0 0', transform: `translate(${at.x}px, ${at.y}px) scale(${at.w / w}, ${at.h / h})` });
+  };
+  const restSwitch = (el) => { el.onended = null; el.pause(); el.style.visibility = 'hidden'; if (el.currentTime !== 0) el.currentTime = 0; };
+  /* Plays one switch film over the plan; shown from its first frame, when the film before it (prev) is put away. Resolves
+     with its element once it has ended (left on its last frame), or null if it could not play. */
+  const playSwitch = async (film, prev, onFirst) => {
+    const el = switchVideo(film.file);
+    /* Waited for with the current plan still up, never given up on after a few seconds (2026-12-09, owner: "the site fades
+       out then show the new floor": a film not ready within 5 s fell back to the fade through the veil). Some browsers
+       never fire canplaythrough on a film they have whole, so its ready state is watched too. */
+    const ok = await new Promise((done) => {
+      const t0 = performance.now();
+      el.ready.then((value) => { if (!value) done(false); });
+      const look = () => {
+        if (el.readyState >= 3) done(true);
+        else if (el.error || performance.now() - t0 > 20000) done(false);
+        else setTimeout(look, 30);
+      };
+      look();
+    });
+    if (!ok) return null;
+    if (el.currentTime !== 0) {
+      el.currentTime = 0;
+      await new Promise((done) => el.addEventListener('seeked', done, { once: true }));
+    }
+    placeSwitch(el, planPlace());
+    flightVideo.style.visibility = 'hidden';
+    flightBox.style.opacity = '1';
+    flightBox.hidden = false;
+    /* Shown from its first played frame (a film held on its first frame can still show the last frame it played for an
+       instant, a flash); the labels go at once, on the click. */
+    /* Made visible on its first played frame but uncovered (onFirst clears the plan over it) only on the second: on its
+       first frame a film can still show, for an instant, the last frame it played before it was rewound. */
+    let seen = 0;
+    if (!prev) setMode('moving');
+    return new Promise((done) => {
+      const onFrame = () => {
+        seen += 1;
+        if (seen === 1) el.style.visibility = 'visible';
+        if (seen === 2) {
+          if (prev) restSwitch(prev);
+          if (onFirst) onFirst();
+        }
+        if (!el.ended) el.requestVideoFrameCallback(onFrame);
+      };
+      el.requestVideoFrameCallback(onFrame);
+      el.onended = () => { el.onended = null; done(el); };
+      /* A play refused once (an interrupted play request) is tried again before giving up. */
+      el.play().catch(() => frame().then(() => el.play()).catch(() => done(null)));
+    });
+  };
+  const endSwitch = (el) => {
+    if (el) restSwitch(el);
+    flightBox.hidden = true;
+    flightBox.style.opacity = '';
+    flightVideo.style.visibility = '';
+  };
+
+  /* Round the orbit, the short way, to the one angle every floor's flight starts from (2026-12-04, owner: "make the
+     transition to the floor a two movment thing", "make it one angle"). The quick first turn (owner: "the first of the
+     two movements should be fast"): about half a second (0.45 s for a few degrees, 0.7 s for half the way round), eased
+     in and out, the film scrubbed along the way as the scrub bar moves it. */
+  const glideMs = (by) => 450 + 250 * Math.min(1, Math.abs(by / duration()) * 2);
+  const glideTo = (by) => new Promise((done) => {
+    turn.on = false;
+    scrubLast = null;
+    const degrees = Math.abs(by / duration()) * 360;
+    if (degrees < 0.05) { holdAt(wrapTime(shownTime + by)).then(done); return; }
+    gliding = { from: shownTime, to: wrapTime(shownTime + by), by, start: performance.now(), ms: glideMs(by), done };
+  });
+
+  /* ---------- Into a floor's plan from the orbit (tour.js enterFloor) ---------- */
+  const IN_DISSOLVE_MS = 260;
+  /* Where the way-out flights land against the orbit film (2026-12-09, owner: the house jumped going back to the orbit):
+     measured, the last frame of out-0-00, out-1-00 and out-2-00 shows the house 1.5 px left of and 5.5 px below where the
+     orbit film has it on the frame the hand-over shows (film pixels, 1600 x 900; the same time, the same size; the live
+     orbit's centring slide was still easing in when they were filmed). So the flight's picture lands that much the other
+     way, and its last frame and the orbit frame after it line up exactly. */
+  const OUT_LAND_SHIFT = [1.5, -5.5];
+  const outLanding = () => {
+    const at = orbitPlace();
+    const s = at.w / (flights.width || 1600);
+    return { ...at, x: at.x + OUT_LAND_SHIFT[0] * s, y: at.y + OUT_LAND_SHIFT[1] * s };
+  };
+  async function enterFloor(level) {
+    if (busy || mode !== 'building') return;
+    const f = plans.floors.find((item) => item.level === level);
+    if (!f) return;
+    busy = true;
+    syncOrbitButton();
+    setHover(null);
+    drag = null;
+    pending = 0;
+    const near = nearestFlight(level);
+    await Promise.all([planImage(f), near && loadFlight(near.item.in)]);
+    if (near) {
+      await glideTo(near.by);
+      /* The lit floor off at once as the flight starts (no live glow drawn under the film). */
+      glows.fill(0);
+      glowTargets.fill(0);
+      drawGlow();
+      setPlanFill(f, 0);
+      /* The flight's first frame is not the orbit frame it leaves (the live enterFloor drops the orbit's centring slide at
+         once and hides that under a 260 ms dissolve from a still of the orbit, releaseStill): so here too the orbit frame
+         stays up under the film while the film fades in over it for 260 ms, instead of cutting to the film (2026-12-09,
+         the jump going into a floor). */
+      const ok = await playFlight(near.item.in, {
+        moveFrames: near.item.inFrames,
+        toPlan: true,
+        dissolve: IN_DISSOLVE_MS,
+        onFirst: () => {
+          setMode('moving');
+          frameBox.style.visibility = 'visible';
+          setTimeout(() => { frameBox.style.visibility = ''; }, IN_DISSOLVE_MS + 40);
+        },
+      });
+      if (ok) {
+        entered = { level, k: near.item };
+        openPlan(f);
+        await frame();
+        hideFlight();
+        busy = false;
+        syncOrbitButton();
+        readyWayOut(near.item);
+        return;
+      }
+      hideFlight();
+    }
+    /* No film for this angle (yet): the live veil instead. */
+    entered = null;
+    await fadeThrough(async () => { pauseFilms(); openPlan(f); });
+    busy = false;
+    syncOrbitButton();
+  }
+
+  /* While a plan is open, the way back out is made ready: its flight loaded and on its first frame, and the hidden orbit
+     film on the frame that flight ends on, so leaving starts at once with nothing to wait for. */
+  const readyWayOut = (item) => {
+    if (!item || !item.out) return;
+    holdAt(item.endTime);
+    loadFlight(item.out);
+  };
+  /* Back in the orbit: the lit floor and the tip as they are, the turn picking up as the live orbit does (startOrbit). */
+  const backInOrbit = (pace) => {
+    setMode('building');
+    drawGlow();
+    speed = pace;
+    resumeAt = 0;
+  };
+
+  /* ---------- Out of a plan to the orbit (tour.js exitFloor): the flight back from the angle it came in by, else from the
+     street side, as the live site's arc returns there when it has no angle to go back to ---------- */
+  async function exitFloor(rate = 1) {
+    if (busy || mode !== 'floor') return;
+    busy = true;
+    const level = planFloor.level;
+    const list = flightsOf(level);
+    const item = entered && entered.level === level ? entered.k : list.find((x) => x.start === 0) || list[0];
+    closeRoomCard();
+    if (item && item.out) {
+      /* The orbit waits, hidden, on the frame the flight ends on (put there when the plan opened). */
+      const holding = holdAt(item.endTime);
+      const ok = await playFlight(item.out, {
+        moveFrames: Math.max(1, item.outFrames - 60),
+        toPlan: false,
+        to: outLanding(),
+        rate,
+        onFirst: () => { setMode('moving'); clearPlan(); },
+      });
+      if (ok) {
+        await holding;
+        planFloor = null;
+        entered = null;
+        backInOrbit(clamp((item.endSpeed || 0) / (item.fullSpeed || 1), 0, 1));
+        await frame();
+        hideFlight();
+        setPlanFill(null, 0);
+        busy = false;
+        syncOrbitButton();
+        return;
+      }
+      hideFlight();
+    }
+    busy = false;
+    await fadeThrough(async () => { clearPlan(); planFloor = null; entered = null; setPlanFill(null, 0); backInOrbit(0); });
+  }
+
+  /* ---------- The opening (walk.js startOpening): the drop from the sky to the street, a hold, the lift into the orbit,
+     filmed whole (flights\opening.mp4), with the live site's Skip to the house. It hands over to the orbit film on the
+     frame it ends on, at full speed; skipped, the orbit starts from the lift's end, still, and picks up. ---------- */
+  async function playOpening(onFirst) {
+    const o = flights && flights.opening;
+    if (!o || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    busy = true;
+    syncOrbitButton();
+    const holding = holdAt(o.endTime);
+    const skip = $('flight-skip');
+    let skipped = false;
+    const whole = orbitPlace();
+    const played = playFlight(o.file, { from: whole, to: whole, fill: false, onFirst: () => { onFirst(); skip.textContent = 'Skip to the house'; skip.hidden = false; } });
+    const skipping = new Promise((done) => { skip.onclick = () => { skipped = true; done(true); }; });
+    const ok = await Promise.race([played, skipping]);
+    skip.hidden = true;
+    skip.onclick = null;
+    if (!ok && !skipped) { hideFlight(); busy = false; syncOrbitButton(); return false; }
+    await holding;
+    if (skipped) await holdAt(o.endTime - 1);
+    speed = skipped ? 0 : clamp((o.endSpeed || 0) / (o.fullSpeed || 1), 0, 1);
+    await frame();
+    hideFlight();
+    resumeAt = 0;
+    busy = false;
+    syncOrbitButton();
+    return true;
+  }
+
+  /* ---------- The plans ---------- */
+  const pen = view.getContext('2d');
+  const planImages = new Map();
+  let planFloor = null;
+  let planRooms = [];
+  const planImage = (f) => {
+    if (!planImages.has(f.level)) {
+      const img = new Image();
+      img.src = f.image;
+      planImages.set(f.level, new Promise((done) => { img.onload = () => { bakeFill(f, img); done(img); }; img.onerror = () => done(img); }));
+    }
+    return planImages.get(f.level);
+  };
+  const sizeView = () => {
+    const box = stageBox();
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    view.width = Math.round(box.width * ratio);
+    view.height = Math.round(box.height * ratio);
+  };
+  const clearPlan = () => {
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, view.width, view.height);
+    shapes.replaceChildren();
+    markersBox.replaceChildren();
+    planRooms = [];
+    if (liveOk) live.hidePlan();
+    mistWanted = false;
+  };
+  const drawPlan = async () => {
+    if (mode !== 'floor' || !planFloor) return;
+    const img = await planImage(planFloor);
+    const at = planPlace();
+    const ratio = view.width / stageBox().width;
+    pen.setTransform(1, 0, 0, 1, 0, 0);
+    pen.clearRect(0, 0, view.width, view.height);
+    pen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    pen.drawImage(img, at.x, at.y, at.w, at.h);
+    placePlan();
+  };
+  const toStage = ([u, v]) => {
+    const at = planPlace();
+    return [at.x + u * at.w, at.y + v * at.h];
+  };
+  const placePlan = () => {
+    planRooms.forEach(({ room, shape, marker }) => {
+      shape.setAttribute('points', room.outline.map((p) => toStage(p).map((n) => n.toFixed(1)).join(',')).join(' '));
+      const [x, y] = toStage(room.button);
+      marker.style.transform = `translate(${x - 6}px, ${y - 8}px)`;
+    });
+    placeRoomCard();
+  };
+  const tourStopOn = (level) => {
+    if (!tour) return null;
+    const f = plans.floors.find((item) => item.level === level);
+    const onFloor = Object.keys(tour.rooms).filter((key) => f.rooms.some((r) => r.stop === key));
+    if (!onFloor.length) return null;
+    return onFloor.includes(tour.start) ? tour.start : onFloor[0];
+  };
+  /* The room pointed at: its shape lights and its dot shows its name (tour.js setHoverRoom, paintRooms). */
+  let hoverRoom = null;
+  let pickedRoom = null;
+  /* The lit room fills with the live site's gold mist, drawn live in the plan's 3D (live3d.js; tour.js paintRooms: 0.8
+     pointed at, 0.95 picked). */
+  const paintRooms = () => {
+    const want = {};
+    planRooms.forEach((entry) => {
+      entry.shape.classList.toggle('hot', entry === hoverRoom);
+      entry.shape.classList.toggle('picked', entry === pickedRoom);
+      entry.marker.classList.toggle('active', entry === hoverRoom);
+      want[entry.room.name] = entry === pickedRoom ? 0.95 : entry === hoverRoom ? 0.8 : 0;
+    });
+    if (liveOk && planFloor) { live.setRooms(planFloor.level, want); mistWanted = true; }
+  };
+  const setHoverRoom = (entry) => { hoverRoom = entry; paintRooms(); if (entry && entry.walkable && planFloor && mode === 'floor') planAhead(planFloor, entry.room.stop); };
+  /* On a floor's plan, what it can lead to, loaded quietly once the plan is up: the films to the other floors (kept in
+     memory) and the floor's stop pictures (the files; the stop Walk through this floor starts at, and a room pointed at,
+     also made ready to show). */
+  const planAhead = (f, pointed = null) => {
+    if (!tour || !window.Walkthrough || !Walkthrough.preload) return;
+    const stops = f.rooms.map((r) => r.stop).filter((key) => key && tour.rooms[key]);
+    const start = f.level === 1 ? 'upperhall' : 'living';
+    const ready = [pointed, stops.includes(start) ? start : tourStopOn(f.level)].filter(Boolean);
+    Walkthrough.preload([...new Set(stops)], [...new Set(ready)]);
+  };
+  /* The card opens on the click itself, with no wait for a possible second click (2026-12-09); a second click on the same
+     room within DOUBLE_CLICK (on the room or on its card) still goes straight in. With a card open, a click on another
+     room closes it and opens that room's card in the same click; on the same room it only closes it. */
+  let lastPick = null;
+  const pickedAgain = (entry) => !!lastPick && lastPick.entry === entry && performance.now() - lastPick.at < DOUBLE_CLICK;
+  const pick = (entry) => {
+    const closed = cardClosedByPress ? cardClosedTarget : null;
+    cardClosedByPress = false;
+    if (pickedAgain(entry)) { lastPick = null; closeRoomCard(); goInto(entry); return; }
+    if (closed === entry) { lastPick = null; return; }
+    lastPick = { entry, at: performance.now() };
+    closeRoomCard();
+    openRoomCard(entry);
+  };
+  const spacesOf = (level) => [...(SITE.floors[level].rooms || []), ...(SITE.floors[level].spaces || [])];
+  const buildPlan = (f) => {
+    shapes.replaceChildren();
+    markersBox.replaceChildren();
+    hoverRoom = null;
+    pickedRoom = null;
+    const spaces = spacesOf(f.level);
+    /* The live plan has no dot or shape for the guard's rooms or the parking court (checked side by side, 2026-12-04). */
+    const NOT_ON_LIVE_PLAN = ['Guard Room', 'Guard Bath', 'Parking Court'];
+    planRooms = f.rooms.filter((room) => !NOT_ON_LIVE_PLAN.includes(room.name)).map((room) => {
+      const shape = document.createElementNS(SVG, 'polygon');
+      const space = spaces.find((s) => s.name === room.name) || {};
+      const walkable = !!(room.stop && tour && tour.rooms[room.stop]);
+      /* As the live plan: a stop's dot, or a picture dot for a room with no stop. */
+      const marker = Object.assign(document.createElement('button'), { type: 'button', className: `marker${room.stop ? '' : ' photo'}` });
+      marker.dataset.room = room.index;
+      marker.append(document.createElement('i'), Object.assign(document.createElement('span'), { textContent: room.name }));
+      marker.setAttribute('aria-label', `${room.name}: click for details, double click ${room.stop ? 'to go in' : 'for pictures'}`);
+      const entry = { room, space, shape, marker, walkable };
+      [shape, marker].forEach((el) => {
+        el.addEventListener('pointerenter', () => setHoverRoom(entry));
+        el.addEventListener('pointerleave', () => { if (hoverRoom === entry) setHoverRoom(null); });
+        el.addEventListener('click', (event) => { event.stopPropagation(); pick(entry); });
+      });
+      shapes.append(shape);
+      markersBox.append(marker);
+      return entry;
+    });
+    placePlan();
+  };
+  /* The panel on the right (tour.js fillUnit). */
+  const fillUnit = (f) => {
+    $('plan-start').hidden = !tourStopOn(f.level);
+    $('walk-floor').hidden = true;
+    $('unit-floors').replaceChildren(...plans.floors.map((item) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: detailsOf(item.level).name.replace(' Floor', '') });
+      button.setAttribute('aria-pressed', String(item.level === f.level));
+      button.addEventListener('click', () => switchFloor(item.level));
+      return button;
+    }));
+    const d = detailsOf(f.level);
+    $('unit-tag').textContent = `Floor ${d.number} · ${d.status}`;
+    $('unit-name').textContent = d.name;
+    $('unit-stats').replaceChildren(...[[d.beds, 'Beds'], [d.baths, 'Baths'], [d.area, 'm²']].map(([value, label]) => {
+      const row = document.createElement('div');
+      row.append(Object.assign(document.createElement('dt'), { textContent: label }), Object.assign(document.createElement('dd'), { textContent: value }));
+      return row;
+    }));
+    $('unit-price').replaceChildren('Price', Object.assign(document.createElement('b'), { textContent: d.price }));
+    $('unit-text').textContent = d.text || '';
+    $('unit-rooms').replaceChildren(...(d.rooms || []).map((space) => {
+      const item = document.createElement('li');
+      const button = Object.assign(document.createElement('button'), { type: 'button' });
+      button.append(Object.assign(document.createElement('span'), { textContent: space.name }), Object.assign(document.createElement('span'), { textContent: '→' }));
+      const entry = () => planRooms.find((r) => r.room.name === space.name);
+      button.addEventListener('click', () => { const e = entry(); if (e) pick(e); });
+      button.addEventListener('pointerenter', () => setHoverRoom(entry() || null));
+      button.addEventListener('pointerleave', () => setHoverRoom(null));
+      item.append(button);
+      return item;
+    }));
+  };
+  function openPlan(f) {
+    leaveTour();
+    closeStill();
+    closeRoomCard();
+    planFloor = f;
+    setMode('floor');
+    setPlanFill(f, 1);
+    buildPlan(f);
+    fillUnit(f);
+    drawPlan();
+    if (liveOk) live.showPlan(f.level, planPlace(), f.rooms);
+    planAhead(f);
+    readySwitches();
+    plans.floors.forEach(planImage);
+  }
+  /* Another floor's plan from the panel's floor buttons: the live site's glide, filmed (owner, 2026-12-07: "we agreed
+     on two floor switch animations"). flights\switch-0-1.mp4 and switch-1-2.mp4 are filmed; switch-1-0 and switch-2-1 are
+     the same films backwards. Ground to roof plays 0-1 then 1-2, roof to ground 2-1 then 1-0; between them the first
+     floor's plan is laid under the film's last frame, so the second starts with no gap. If a film is missing or cannot
+     play, the old plan dissolves straight into the new one (never the fade to blank). */
+  async function switchFloor(level) {
+    if (busy || mode !== 'floor' || planFloor.level === level) return;
+    const f = plans.floors.find((item) => item.level === level);
+    busy = true;
+    const step = level > planFloor.level ? 1 : -1;
+    const legs = [];
+    for (let at = planFloor.level; at !== level; at += step) {
+      legs.push({ film: ((flights && flights.switches) || []).find((s) => s.from === at && s.to === at + step), floor: plans.floors.find((item) => item.level === at + step) });
+    }
+    /* The plans are not waited for before the film (they are loaded when a plan opens), only before each is laid under it. */
+    const images = legs.map((leg) => planImage(leg.floor));
+    entered = null;
+    let shown = null;
+    if (legs.every((leg) => leg.film)) {
+      closeRoomCard();
+      let ok = true;
+      for (let i = 0; i < legs.length; i += 1) {
+        /* The plan is cleared off the canvas as the film goes up: the canvas sits over the films, so the film played
+           unseen under the old plan and the new plan appeared at its end (owner: "it still freezes then shows the
+           destination"). The way out (exitFloor) clears it the same way. */
+        const el = await playSwitch(legs[i].film, shown, () => { setMode('moving'); clearPlan(); });
+        if (!el) { ok = false; break; }
+        shown = el;
+        await images[i];
+        /* The film's last frame and the plan picture differ by a pixel or two (the live switch lands a hair off the
+           flight's landing the plan picture was taken from), so a straight cut jumped (owner: "there is a glitch at the end
+           of every switch"): the last plan is drawn unseen on the canvas over the film's last frame and faded in. */
+        if (i === legs.length - 1) view.style.opacity = '0';
+        openPlan(legs[i].floor);
+        if (i < legs.length - 1) setMode('moving');
+      }
+      if (ok) {
+        await frame();
+        await frame();
+        await view.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+        view.style.opacity = '';
+        view.getAnimations().forEach((a) => a.cancel());
+        endSwitch(shown);
+        busy = false;
+        readyWayOut(flightsOf(level).find((x) => x.start === 0) || flightsOf(level)[0]);
+        return;
+      }
+      view.style.opacity = '';
+    }
+    /* No film (missing or unplayable): the plan on screen dissolves straight into the new one, never out to blank through
+       the veil (2026-12-09, owner: "the site fades out then show the new floor"). */
+    await Promise.all(images);
+    const still = view.cloneNode(false);
+    still.getContext('2d').drawImage(view, 0, 0);
+    Object.assign(still.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block', pointerEvents: 'none' });
+    still.removeAttribute('id');
+    view.after(still);
+    openPlan(f);
+    endSwitch(shown);
+    await frame();
+    await still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-in-out', fill: 'forwards' }).finished.catch(() => {});
+    still.remove();
+    busy = false;
+    readyWayOut(flightsOf(level).find((x) => x.start === 0) || flightsOf(level)[0]);
+  }
+  /* Down from a stop to its floor's plan: a plain fade. */
+  async function planFromStop(level) {
+    const f = plans.floors.find((item) => item.level === level);
+    if (!f) return;
+    busy = true;
+    await planImage(f);
+    entered = null;
+    await fadeThrough(async () => openPlan(f));
+    busy = false;
+    readyWayOut(flightsOf(level).find((x) => x.start === 0) || flightsOf(level)[0]);
+  }
+  /* Walk through this floor (walk.js startGuide): the stop picked on the plan, else the upper hall on the first floor and
+     the living room on the others. */
+  $('plan-start').addEventListener('click', () => {
+    if (!planFloor) return;
+    const picked = pickedRoom && pickedRoom.walkable ? pickedRoom.room.stop : null;
+    enterTour(picked || (planFloor.level === 1 ? 'upperhall' : 'living'));
+  });
+
+  /* ---------- The room card, floating over its room (tour.js openRoomCard, placeRoomCard) ---------- */
+  const card = { el: $('room-card'), target: null };
+  const ROOM_CARD = { grow: 1.4, minWidth: 420, maxWidth: 0.6, maxHeight: 0.7, edge: 16, top: 76, bottom: 76 };
+  function openRoomCard(entry) {
+    if (mode !== 'floor' || busy) return;
+    const { room, space, walkable } = entry;
+    card.target = entry;
+    $('room-card-tag').textContent = detailsOf(planFloor.level).name;
+    $('room-card-name').textContent = room.name;
+    let size = '';
+    if (space.rect && !space.noSize) {
+      const w = space.rect[2] - space.rect[0];
+      const d = space.rect[3] - space.rect[1];
+      size = `About ${w.toFixed(1)} × ${d.toFixed(1)} m · ${Math.round(w * d)} m²`;
+    }
+    $('room-card-size').textContent = size;
+    $('room-card-note').textContent = space.note || '';
+    $('room-card-finish').replaceChildren(...[['Floor', space.floor], ['Walls', space.walls]].filter(([, v]) => typeof v === 'string').flatMap(([label, value]) => [
+      Object.assign(document.createElement('dt'), { textContent: label }),
+      Object.assign(document.createElement('dd'), { textContent: value }),
+    ]));
+    $('room-card-go').textContent = walkable ? 'Go inside' : 'See pictures';
+    card.el.hidden = false;
+    pickedRoom = entry;
+    paintRooms();
+    placeRoomCard();
+  }
+  function placeRoomCard() {
+    if (card.el.hidden || !card.target) return;
+    const points = card.target.room.outline.map(toStage);
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    const left = Math.min(...xs);
+    const right = Math.max(...xs);
+    const top = Math.min(...ys);
+    const bottom = Math.max(...ys);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const width = Math.round(Math.min(Math.max((right - left) * ROOM_CARD.grow, ROOM_CARD.minWidth), W * ROOM_CARD.maxWidth, W - 2 * ROOM_CARD.edge));
+    const minHeight = Math.round(Math.min((bottom - top) * ROOM_CARD.grow, H * ROOM_CARD.maxHeight));
+    const el = card.el;
+    el.style.width = `${width}px`;
+    el.style.minHeight = `${minHeight}px`;
+    const height = el.offsetHeight;
+    const cx = (left + right) / 2;
+    const cy = (top + bottom) / 2;
+    el.style.left = `${Math.round(Math.min(Math.max(cx - width / 2, ROOM_CARD.edge), W - width - ROOM_CARD.edge))}px`;
+    el.style.top = `${Math.round(Math.min(Math.max(cy - height / 2, ROOM_CARD.top), Math.max(ROOM_CARD.top, H - height - ROOM_CARD.bottom)))}px`;
+  }
+  function closeRoomCard() {
+    if (card.el.hidden) return;
+    card.el.hidden = true;
+    card.target = null;
+    pickedRoom = null;
+    paintRooms();
+  }
+  /* One click closes the card; a double click goes inside, like "Go inside". */
+  let cardClickTimer = 0;
+  card.el.addEventListener('click', (event) => {
+    if (event.target.closest('button')) return;
+    /* The second click of a double click on a room lands on its card, now open at once: still straight in. */
+    if (card.target && pickedAgain(card.target)) {
+      const t = card.target;
+      lastPick = null;
+      closeRoomCard();
+      goInto(t);
+      return;
+    }
+    if (cardClickTimer) {
+      clearTimeout(cardClickTimer);
+      cardClickTimer = 0;
+      const t = card.target;
+      closeRoomCard();
+      if (t) goInto(t);
+      return;
+    }
+    cardClickTimer = setTimeout(() => { cardClickTimer = 0; closeRoomCard(); }, DOUBLE_CLICK);
+  });
+  $('room-card-go').addEventListener('click', () => { const t = card.target; closeRoomCard(); if (t) goInto(t); });
+  /* A click anywhere closes the card, not only on the card (2026-12-06, owner, as the live site); the ×, Esc and a click on the card do too. A click on the plan that closes the card does only that. */
+  let cardClosedByPress = false;
+  let cardClosedTarget = null;
+  window.addEventListener('pointerdown', (event) => {
+    cardClosedByPress = false;
+    if (card.el.hidden || card.el.contains(event.target)) return;
+    cardClosedTarget = card.target;
+    closeRoomCard();
+    cardClosedByPress = true;
+  }, true);
+  window.addEventListener('click', () => { setTimeout(() => { cardClosedByPress = false; }, 0); }, true);
+  $('room-card-close').addEventListener('click', closeRoomCard);
+  /* In: the room's stop, or its pictures where its stop is not made yet. */
+  function goInto(entry) {
+    if (entry.walkable) enterTour(entry.room.stop);
+    else showPictures(entry.room);
+  }
+
+  /* ---------- Pictures: a stop's strip (bottom right) and the picture opened full screen ---------- */
+  const strip = $('tour-views');
+  const stillBox = $('tour-still');
+  let stripList = [];
+  let showing = -1;
+  let inspecting = false;
+  const fillStrip = (list) => {
+    stripList = list;
+    strip.replaceChildren(...list.map((item, i) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', title: 'See this view' });
+      button.append(Object.assign(document.createElement('img'), { src: item.file, alt: '' }));
+      button.addEventListener('click', () => (showing === i ? closeStill() : openStill(i)));
+      button.addEventListener('pointerdown', (event) => event.stopPropagation());
+      return button;
+    }));
+    strip.hidden = list.length < 1;
+  };
+  function openStill(i) {
+    const item = stripList[i];
+    if (!item) return;
+    $('tour-still-image').src = item.file;
+    $('tour-still-title').textContent = item.title || '';
+    $('tour-still-title').hidden = !item.title;
+    stillBox.hidden = false;
+    showing = i;
+    strip.querySelectorAll('button').forEach((b, k) => b.classList.toggle('is-on', k === i));
+  }
+  function closeStill() {
+    stillBox.hidden = true;
+    showing = -1;
+    strip.querySelectorAll('button').forEach((b) => b.classList.remove('is-on'));
+    if (inspecting) {
+      inspecting = false;
+      strip.hidden = true;
+      app.classList.remove('inspecting');
+    }
+  }
+  /* Escape closes the still first (money-tour.js). The left and right arrow keys step through the pictures, going round at
+     either end; with none open, right opens the first and left the last (money-tour.js, 2026-12-04, owner: "the arrows
+     should move me through the images not the panorama"). */
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !stillBox.hidden) { event.stopImmediatePropagation(); closeStill(); return; }
+    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || (event.target.closest && event.target.closest('input, textarea, select, dialog'))) return;
+    if (!stripList.length || (stillBox.hidden && strip.hidden)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const by = event.key === 'ArrowRight' ? 1 : -1;
+    const from = stillBox.hidden || showing < 0 ? (by > 0 ? -1 : 0) : showing;
+    openStill((from + by + stripList.length) % stripList.length);
+  }, true);
+  $('tour-still-back').addEventListener('click', closeStill);
+  $('tour-still-image').addEventListener('click', closeStill);
+  function showPictures(room) {
+    const list = (photos[`${planFloor.level}|${room.name}`] || []).map((file) => ({ file, title: `${detailsOf(planFloor.level).name} · ${room.name}` }));
+    if (!list.length) return;
+    inspecting = true;
+    app.classList.add('inspecting');
+    fillStrip(list);
+    openStill(0);
+  }
+
+  /* ---------- The walkthrough ---------- */
+  const W = window.Walkthrough;
+  const levelOfStop = (key) => { const f = plans.floors.find((item) => item.rooms.some((r) => r.stop === key)); return f ? f.level : null; };
+  async function enterTour(key) {
+    if (busy) return;
+    busy = true;
+    syncOrbitButton();
+    const fromOrbit = mode === 'building';
+    await fadeThrough(async () => {
+      video.pause();
+      setHover(null);
+      closeRoomCard();
+      closeStill();
+      clearPlan();
+      setPlanFill(null, 0);
+      planFloor = null;
+      setMode('show');
+      if (fromOrbit) entered = null;
+      await W.enter(key);
+    });
+    busy = false;
+    syncOrbitButton();
+  }
+  function leaveTour() {
+    if (mode !== 'show') return;
+    W.leave();
+    points.hide();
+    strip.hidden = true;
+    closeStill();
+  }
+  window.addEventListener('walk-stop', (event) => {
+    const stop = tour && tour.rooms[event.detail];
+    fillStrip((stop && stop.pictures) || []);
+    points.show((stop && stop.points) || []);
+  });
+  W.onDraw = (moving) => points.place(moving);
+  /* Leave the tour (in the street): back to the house view, with the live veil. */
+  W.onLeave = async () => {
+    if (busy || mode !== 'show') return;
+    busy = true;
+    await fadeThrough(async () => {
+      leaveTour();
+      backInOrbit(0);
+    });
+    busy = false;
+    syncOrbitButton();
+  };
+
+  /* The stop's detail dots (tour-points.js). */
+  const points = (() => {
+    const layer = $('hud-points');
+    const svg = $('hud-line');
+    const line = $('hud-polyline');
+    const box = $('hud-box');
+    let dots = [];
+    let open = null;
+    let closing = 0;
+    let reveal = 0;
+    const LINE_MS = 180;
+    const shut = () => {
+      open = null;
+      clearTimeout(reveal);
+      box.hidden = true;
+      box.classList.remove('is-in');
+      svg.classList.remove('on');
+      line.style.transition = 'none';
+      line.style.strokeDasharray = '';
+      line.style.strokeDashoffset = '';
+      dots.forEach((dot) => dot.el.classList.remove('is-open'));
+    };
+    const place = (moving = false) => {
+      if (layer.hidden) return;
+      /* No dot near or over a button (tour-points.js, 2026-11-19, owner: "don't add a dot near or over a button"): the
+         ways' labels, the bottom row, the picture strip and the walkthrough button, 28 px round each, and the doorways. */
+      const stageRect = stageBox();
+      const CLEAR = 28;
+      const near = [...document.querySelectorAll('.tour-door:not([hidden]), .tour-doors-bottom > *, .tour-views:not([hidden]), .start-walk:not([hidden])')]
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .map((r) => ({ left: r.left - stageRect.left - CLEAR, right: r.right - stageRect.left + CLEAR, top: r.top - stageRect.top - CLEAR, bottom: r.bottom - stageRect.top + CLEAR }));
+      const onButton = (x, y) => near.some((r) => x > r.left && x < r.right && y > r.top && y < r.bottom) || !!W.wayAt(x, y);
+      dots.forEach((dot) => {
+        const at = !moving && W.toScreen({ yaw: dot.point.yaw, pitch: dot.point.pitch });
+        const shown = !!at && Math.abs(at.x) < 0.94 && Math.abs(at.y) < 0.9 && !onButton(at.left, at.top);
+        dot.el.hidden = !shown;
+        if (shown) { dot.x = at.left; dot.y = at.top; dot.el.style.transform = `translate(${dot.x}px, ${dot.y}px)`; }
+        if (!shown && open === dot) shut();
+      });
+      if (!open) return;
+      const rect = stageBox();
+      const width = box.offsetWidth;
+      const height = box.offsetHeight;
+      const reach = 64;
+      const right = open.x + reach + width < rect.width - 16;
+      const up = open.y - reach - height > 64;
+      const cornerX = right ? open.x + reach : open.x - reach;
+      const cornerY = up ? open.y - reach : open.y + reach;
+      box.style.transform = `translate(${right ? cornerX : cornerX - width}px, ${up ? cornerY - height : cornerY}px)`;
+      box.classList.toggle('at-bottom-right', up && !right);
+      box.classList.toggle('at-top-left', !up && right);
+      box.classList.toggle('at-top-right', !up && !right);
+      const elbowX = open.x + (cornerX - open.x) * 0.55;
+      line.setAttribute('points', `${open.x},${open.y} ${elbowX},${cornerY} ${cornerX},${cornerY}`);
+      svg.classList.add('on');
+    };
+    const openDot = (dot) => {
+      clearTimeout(closing);
+      if (open === dot) return;
+      shut();
+      open = dot;
+      dot.el.classList.add('is-open');
+      svg.classList.toggle('is-room', dot.point.room);
+      box.classList.toggle('is-room', dot.point.room);
+      $('hud-title').textContent = dot.point.title;
+      $('hud-text').textContent = dot.point.text;
+      box.hidden = false;
+      place();
+      const length = line.getTotalLength();
+      line.style.transition = 'none';
+      line.style.strokeDasharray = `${length}`;
+      line.style.strokeDashoffset = `${length}`;
+      line.getBoundingClientRect();
+      line.style.transition = `stroke-dashoffset ${LINE_MS}ms cubic-bezier(0.3, 0.7, 0.3, 1)`;
+      line.style.strokeDashoffset = '0';
+      reveal = setTimeout(() => {
+        if (open !== dot) return;
+        line.style.transition = 'none';
+        line.style.strokeDasharray = '';
+        line.style.strokeDashoffset = '';
+        box.classList.add('is-in');
+      }, LINE_MS - 30);
+    };
+    const leave = () => { clearTimeout(closing); closing = setTimeout(shut, 450); };
+    box.addEventListener('pointerenter', () => clearTimeout(closing));
+    box.addEventListener('pointerleave', leave);
+    return {
+      show(list) {
+        shut();
+        dots.forEach((dot) => dot.el.remove());
+        dots = list.map((point) => {
+          const el = Object.assign(document.createElement('button'), { type: 'button', className: `hud-dot${point.room ? ' is-room' : ''}` });
+          el.setAttribute('aria-label', point.title);
+          const dot = { el, point, x: 0, y: 0 };
+          el.addEventListener('pointerenter', () => openDot(dot));
+          el.addEventListener('pointerleave', leave);
+          el.addEventListener('focus', () => openDot(dot));
+          el.addEventListener('blur', leave);
+          el.addEventListener('click', () => (open === dot ? shut() : openDot(dot)));
+          el.addEventListener('pointerdown', (event) => event.stopPropagation());
+          layer.append(el);
+          return dot;
+        });
+        layer.hidden = !dots.length;
+        place();
+      },
+      hide() { shut(); layer.hidden = true; },
+      place,
+    };
+  })();
+
+  /* ---------- The Orbit button and Whole house view (tour.js goToOrbit): from a stop, its plan first (a fade), a brief
+     hold, then the flight out; from a plan, the flight out at the button's quicker pace ---------- */
+  async function goToOrbit() {
+    if (busy || mode === 'building') return;
+    if (mode === 'show') {
+      const level = levelOfStop(W.room);
+      if (level === null || W.busy) return;
+      await planFromStop(level);
+      await wait(250);
+    }
+    if (mode === 'floor') await exitFloor(1 / ORBIT_HURRY);
+  }
+  $('to-orbit').addEventListener('click', goToOrbit);
+  $('nav-orbit').addEventListener('click', goToOrbit);
+  $('start-walk').addEventListener('click', () => { if (tour) enterTour(tour.start); });
+
+  /* ---------- Wheel and keys (tour.js step; owner: wheel up steps in, down steps out, everywhere) ---------- */
+  const step = (direction) => {
+    if (busy) return;
+    if (mode === 'building') {
+      if (direction > 0) enterFloor(hoverLevel ?? 0);
+    } else if (mode === 'floor') {
+      if (direction < 0) { exitFloor(); return; }
+      const entry = hoverRoom || pickedRoom || planRooms.find((r) => r.walkable) || planRooms[0];
+      if (!entry) return;
+      lastPick = null;
+      closeRoomCard();
+      goInto(entry);
+    } else if (mode === 'show' && direction < 0 && !W.busy) {
+      const level = levelOfStop(W.room);
+      if (level !== null) planFromStop(level);
+    }
+  };
+  let wheelTotal = 0;
+  let wheelUntil = 0;
+  window.addEventListener('wheel', (event) => {
+    if (event.target.closest && event.target.closest('.room-panel, .minimap')) return;
+    const scroller = event.target.closest && event.target.closest('.unit, dialog');
+    if (scroller && scroller.scrollHeight > scroller.clientHeight + 1) return;
+    if (!stillBox.hidden) return;
+    const now = performance.now();
+    if (busy || now < wheelUntil) { wheelTotal = 0; return; }
+    wheelTotal += event.deltaY;
+    if (Math.abs(wheelTotal) < 36) return;
+    const direction = wheelTotal < 0 ? 1 : -1;
+    wheelTotal = 0;
+    wheelUntil = now + 950;
+    step(direction);
+  }, { passive: true });
+  window.addEventListener('keydown', (event) => {
+    if (event.target.closest && event.target.closest('input, textarea, select, dialog')) return;
+    if (event.key === 'Escape') {
+      if (!stillBox.hidden) closeStill();
+      else if (!card.el.hidden) closeRoomCard();
+      else if (!$('answers-panel').hidden) closeAnswers();
+      else step(-1);
+      return;
+    }
+    if (mode === 'show') return;
+    if (event.key === 'ArrowDown' || event.key === 'PageDown') step(1);
+    if (event.key === 'ArrowUp' || event.key === 'PageUp') step(-1);
+  });
+  window.addEventListener('resize', () => {
+    sizeView();
+    placeVideo();
+    if (mode === 'building') { drawGlow(); placeTip(); } else { drawPlan(); if (mode === 'floor' && liveOk) { live.showPlan(planFloor.level, planPlace()); mistWanted = true; } }
+  });
+
+  /* The live site's ring cursor: it grows over a floor, a room or a button. */
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    window.addEventListener('pointermove', (event) => {
+      cursor.hidden = false;
+      cursor.style.transform = `translate(${event.clientX}px, ${event.clientY}px)`;
+      cursor.classList.toggle('hot', hoverLevel !== null || hoverRoom !== null || !!(event.target.closest && event.target.closest('button')) || !!document.querySelector('#tour:not([hidden]) .tour-way.is-hot'));
+    });
+  }
+
+  /* ---------- Questions (answers.js) ---------- */
+  const answersPanel = $('answers-panel');
+  function closeAnswers() {
+    answersPanel.hidden = true;
+    $('nav-answers').setAttribute('aria-expanded', 'false');
+    app.classList.remove('guide-open');
+  }
+  function openAnswers() {
+    answersPanel.hidden = false;
+    answersPanel.scrollTop = 0;
+    $('nav-answers').setAttribute('aria-expanded', 'true');
+    app.classList.add('guide-open');
+  }
+  $('answers-list').replaceChildren(...ANSWERS.map(({ topic, items }, index) => {
+    const answered = items.filter((item) => item.a).length;
+    const block = Object.assign(document.createElement('details'), { className: 'answer-topic', open: index === 0 });
+    const summary = document.createElement('summary');
+    summary.append(Object.assign(document.createElement('b'), { textContent: topic }), Object.assign(document.createElement('small'), { textContent: `${answered} of ${items.length} answered` }));
+    const list = document.createElement('dl');
+    items.forEach(({ q, a }) => {
+      const answer = Object.assign(document.createElement('dd'), { textContent: a || 'Not confirmed yet. Ask the office.' });
+      answer.classList.toggle('unanswered', !a);
+      list.append(Object.assign(document.createElement('dt'), { textContent: q }), answer);
+    });
+    block.append(summary, list);
+    return block;
+  }));
+  $('nav-answers').addEventListener('click', () => (answersPanel.hidden ? openAnswers() : closeAnswers()));
+  $('answers-close').addEventListener('click', closeAnswers);
+
+  /* ---------- Book a visit (visit.js): reported as received only once this site's server has saved it ---------- */
+  const visitForm = $('visit-form');
+  const visitResult = $('visit-result');
+  const visitCopy = $('visit-copy');
+  const VISITS_SAVED = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const bookVisit = () => $('visit').showModal();
+  if (!VISITS_SAVED) ['open-tour', 'answers-ask'].forEach((id) => { $(id).hidden = true; });
+  $('open-tour').addEventListener('click', bookVisit);
+  $('answers-ask').addEventListener('click', bookVisit);
+  $('visit-close').addEventListener('click', () => $('visit').close());
+  $('visit').addEventListener('close', () => { visitForm.hidden = false; visitResult.hidden = true; });
+  visitForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const visit = { name: visitForm.elements.name.value.trim(), phone: visitForm.elements.phone.value.trim(), homes: [SITE.name], at: new Date().toISOString() };
+    const send = $('visit-send');
+    send.disabled = true;
+    send.textContent = 'Sending…';
+    let saved = false;
+    try {
+      const response = await fetch('/api/visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(visit) });
+      saved = response.ok;
+    } catch { saved = false; }
+    send.disabled = false;
+    send.textContent = 'Request my visit';
+    $('visit-message').textContent = saved ? 'We have your request. The office will call you to confirm your visit.' : 'Your request was not sent. Copy your details and send them to the office.';
+    $('visit-summary').textContent = `Name: ${visit.name}\nPhone: ${visit.phone}`;
+    visitCopy.hidden = saved;
+    visitCopy.textContent = 'Copy my details';
+    visitForm.hidden = true;
+    visitResult.hidden = false;
+    visitResult.focus();
+    if (saved) visitForm.reset();
+  });
+  visitCopy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('visit-summary').textContent); visitCopy.textContent = 'Copied'; }
+    catch { getSelection().selectAllChildren($('visit-summary')); }
+  });
+
+  /* ---------- Start: the whole orbit film and its reverse fetched before the orbit shows (owner: "Load that video when
+     the site starts, fully"), with the live site's model for the lit floors and the rooms' mist, the loading bar showing
+     how much of all of it is in ---------- */
+  const fetchWhole = async (url, onBytes) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${url}: ${response.status}`);
+    const total = Number(response.headers.get('Content-Length')) || 0;
+    const reader = response.body.getReader();
+    const parts = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      onBytes(got, total);
+    }
+    return URL.createObjectURL(new Blob(parts, { type: 'video/mp4' }));
+  };
+  const filmReady = (film) => new Promise((done) => {
+    if (film.readyState >= 3) { done(); return; }
+    film.addEventListener('canplaythrough', done, { once: true });
+    film.addEventListener('error', done, { once: true });
+    setTimeout(done, 8000);
+  });
+  (async () => {
+    try {
+      [orbit, plans, photos, tour, flights] = await Promise.all([loadData('orbit'), loadData('plans'), loadData('photos'), W.ready, loadData('flights')]);
+      photos = photos || {};
+      if (live) { view.after(live.bandCanvas); view.after(live.canvas); }
+      frameBox.after(planFill);
+      setPlanFill(null, 0);
+      sizeView();
+      placeVideo();
+      const fill = $('load-fill');
+      const parts = { forward: [0, 0], model: [0, 0] };
+      const tell = (key) => (got, total) => {
+        parts[key] = [got, total];
+        const all = Object.values(parts);
+        const total2 = all.reduce((s, [, t]) => s + t, 0);
+        if (total2) fill.style.transform = `scaleX(${Math.min(1, all.reduce((s, [g]) => s + g, 0) / total2)})`;
+      };
+      const [forwardUrl] = await Promise.all([
+        fetchWhole(orbit.video, tell('forward')).catch(() => orbit.video),
+        live ? live.load(tell('model')).then(() => { liveOk = live.ok(); }).catch(() => { liveOk = false; }) : null,
+      ]);
+      video.src = forwardUrl;
+      await filmReady(video);
+      /* The floors' outlines and lit shapes, the rooms' mist, and the GPU's programs for them, all made while the loading
+         screen is still up: made later, each would stop the turning film for up to a second. */
+      if (liveOk) await live.prepare();
+      /* The floor tip laid out once with each floor's words, unseen: its first layout (the fonts' letters) took a second on
+         this laptop, stopping the film the first time a floor was pointed at. */
+      tip.style.visibility = 'hidden';
+      tip.hidden = false;
+      Object.keys(SITE.floors).forEach((level) => {
+        const d = detailsOf(level);
+        $('tip-number').textContent = d.number;
+        $('tip-name').textContent = d.name;
+        $('tip-meta').textContent = `${d.beds} bed · ${d.baths} bath · ${d.area} m²`;
+        $('tip-status').textContent = d.status;
+        void tip.offsetWidth;
+      });
+      tip.hidden = true;
+      tip.style.visibility = '';
+      scrubRange.max = String(Math.round(duration() * orbit.fps) - 1);
+      setMode('building');
+      show(video);
+      shownTime = video.currentTime;
+      speed = 0;
+      resumeAt = 0;
+      video.requestVideoFrameCallback(onFrame(video));
+      requestAnimationFrame(loop);
+      /* The loading screen stays up until the opening's first frame is. */
+      const hideLoading = () => { $('loading').hidden = true; };
+      if (!(await playOpening(hideLoading))) hideLoading();
+      openingOver = true;
+      $('start-walk').hidden = mode !== 'building';
+      if (!fromFile) {
+        /* The floors' flights and the floor-to-floor films kept in memory, one at a time, once the opening is over. */
+        keepFilms([...Object.values(flights.levels || {}).flat().flatMap((item) => [item.in, item.out]), ...(flights.switches || []).map((s) => s.file)]);
+        readySwitches();
+      }
+      plans.floors.forEach(planImage);
+    } catch (error) {
+      $('loading').querySelector('p').textContent = `Could not start: ${error.message}`;
+    }
+  })();
+})();
