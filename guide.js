@@ -172,26 +172,10 @@
     return voices.get(file);
   };
   const preloadVoices = () => ['01_opening.mp3', '02_orbit.mp3', '03_ground_floor_intro.mp3', '13_kitchen_transition.mp3', ...PARTS.map((p) => p.file)].forEach(voiceOf);
-  /* Phones (2026-12-14, owner: "the voice repeats itself"): iPhones and many Android phones let a recording play later
-     from code only if it was started once by a tap, and they ignore a jump to a time in a recording that has not loaded
-     yet, so it started again from its beginning and the guide said his earlier lines again. On the visitor's first tap
-     every recording is started and stopped at once, silently, and loaded; say() below waits for a recording to load
-     before jumping into it, and checks the jump took. */
-  let primed = false;
-  const primeVoices = () => {
-    if (primed) return;
-    primed = true;
-    preloadVoices();
-    voices.forEach((a) => {
-      if (a instanceof FakeVoice || a === speaking) return;
-      try { a.load(); } catch (error) { /* still playable */ }
-      a.muted = true;
-      const p = a.play();
-      const back = () => { if (a !== speaking) { a.pause(); a.currentTime = 0; } a.muted = false; };
-      if (p && p.then) p.then(back, back); else back();
-    });
-  };
-  ['pointerdown', 'keydown'].forEach((type) => window.addEventListener(type, primeVoices, { capture: true, once: true }));
+  /* Phones (2026-12-14, owner: "the voice repeats itself"): a phone ignores a jump to a time in a recording that has not
+     loaded yet, so it started again from its beginning and the guide said his earlier lines again. say() below waits for
+     a recording to load before jumping into it, and checks the jump took. (Starting every recording silently on the first
+     tap, to unlock them, played them all out loud on the owner's phone and was taken out the same day.) */
   const loaded = (a) => (a instanceof FakeVoice || a.readyState >= 1 ? Promise.resolve() : new Promise((done) => {
     a.addEventListener('loadedmetadata', done, { once: true });
     a.addEventListener('error', done, { once: true });

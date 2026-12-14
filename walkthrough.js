@@ -222,14 +222,16 @@
     if (!quiet) pictureNeed.set(key, true);
     if (pictures.has(key)) return pictures.get(key);
     if (quiet) pictureNeed.set(key, false);
-    const promise = gl && window.createImageBitmap ? (async () => {
+    /* A phone takes the plain way below (picture -> canvas at 4096 x 2048 -> graphics card, flipped by WebGL itself): the
+       banded upload relies on createImageBitmap flipping each band, which not every phone browser does, and a band laid
+       the wrong way up shows as a broken, striped panorama (2026-12-14). */
+    const promise = gl && window.createImageBitmap && !PHONE ? (async () => {
       const blob = await fileOf(imageOf());
       /* Not flipped whole here (2026-12-10, smoothness: flipping a whole 8192 x 4096 picture held the page ~150 ms for each
          picture readied on a plan); each band is flipped as it is cut, below. */
       const options = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+      let bmp = await createImageBitmap(blob, options);
       const full = rangeOf(key).width >= 360;
-      /* On a phone a full circle is decoded straight at the card's size, never whole at 8192 x 4096 first. */
-      let bmp = await createImageBitmap(blob, PHONE && full ? { ...options, resizeWidth: maxSize, resizeHeight: maxSize / 2, resizeQuality: 'high' } : options);
       const pow = (n) => 2 ** Math.round(Math.log2(n));
       const fit = Math.min(1, maxSize / bmp.width, maxSize / bmp.height);
       const w = full ? Math.min(maxSize, pow(bmp.width)) : Math.round(bmp.width * fit);
@@ -299,7 +301,9 @@
         done({ texture, range: [rad(span.left), rad(span.width)] });
       };
       img.onerror = () => fail(new Error(`Missing picture ${imageOf()}`));
-      img.src = imageOf();
+      /* From the copy kept in memory (fileUrlOf), so a picture already fetched is not fetched again. */
+      if (gl) fileUrlOf(imageOf()).then((u) => { img.src = u; }, () => { img.src = imageOf(); });
+      else img.src = imageOf();
     });
     pictures.set(key, promise);
     promise.catch(() => { if (pictures.get(key) === promise) pictures.delete(key); });
