@@ -965,6 +965,10 @@
       /* tour.js carries the same data for a page opened straight from the folder; served, tour.json is read fresh. */
       tour = fromFile && window.TOUR_DATA ? window.TOUR_DATA : await fetch('tour.json', { cache: 'no-cache' }).then((response) => response.json()).catch(() => window.TOUR_DATA);
       if (!tour) throw new Error('tour.json and tour.js are both missing');
+      /* Phones (2026-12-14, owner: "the photo real images are fine just the normal ones lag"): the stops' own 8192 x 4096
+         pictures took a phone a long, memory-hungry decode and shrink each time; a phone reads 4096 x 2048 copies in
+         shots/phone/ instead (the size the photoreal ones already are). */
+      if (PHONE) Object.values(tour.rooms).forEach((stop) => { if (stop.image && /^shots\/[^/]+\.jpg$/.test(stop.image)) stop.image = stop.image.replace('shots/', 'shots/phone/'); });
       loading.classList.add('off');
       return tour;
     })(),

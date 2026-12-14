@@ -59,6 +59,20 @@
   ['room-card', 'tour-still', 'answers-panel', 'loading'].forEach((id) => { const el = $(id); if (el) new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
   sync();
 
+  /* Pinch (2026-12-14, owner: "make going out of the floor and room by unpinching"): two fingers drawn together steps
+     out, like the mouse wheel down on a computer and the Back button: room -> floor plan -> whole house. One step per
+     pinch; the fingers have to close to about two thirds of where they started. */
+  let pinch = null;
+  const gap = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  document.addEventListener('touchstart', (event) => {
+    if (event.touches.length === 2) pinch = { from: gap(event.touches), done: false };
+  }, { capture: true, passive: true });
+  document.addEventListener('touchmove', (event) => {
+    if (!pinch || pinch.done || event.touches.length !== 2) return;
+    if (gap(event.touches) < pinch.from * 0.65 && !back.hidden) { pinch.done = true; esc(); }
+  }, { capture: true, passive: true });
+  document.addEventListener('touchend', (event) => { if (event.touches.length < 2) pinch = null; }, { capture: true, passive: true });
+
   /* Android's back gesture (and a browser's back button): steps back inside the site while there is somewhere to go back
      to, and leaves the site only from the whole house view. */
   try {
