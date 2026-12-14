@@ -522,6 +522,14 @@
     app.classList.remove('dragging');
     if (!press.moved && event && event.type === 'pointerup') {
       const level = floorAt(event.clientX, event.clientY);
+      /* A finger has no hover (2026-12-14, owner: "the highlight is not usable on phone"): the first tap on a floor
+         lights it and shows its box, as pointing at it does with a mouse; a second tap on the lit floor goes in, and a
+         tap off the house puts the light out. */
+      if (event.pointerType !== 'mouse') {
+        if (level !== null && level === hoverLevel) enterFloor(level);
+        else setHover(level);
+        return;
+      }
       if (level !== null) enterFloor(level);
       return;
     }
@@ -530,7 +538,7 @@
   };
   view.addEventListener('pointerup', endDrag);
   view.addEventListener('pointercancel', endDrag);
-  view.addEventListener('pointerleave', () => { pointer = null; if (mode === 'building') setHover(null); });
+  view.addEventListener('pointerleave', (event) => { pointer = null; if (mode === 'building' && event.pointerType === 'mouse') setHover(null); });
 
   /* ---------- The flights between the orbit and a plan (flights\) ---------- */
   const flightBox = $('flight-frame');

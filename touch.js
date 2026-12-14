@@ -29,7 +29,7 @@
 
   const $ = (id) => document.getElementById(id);
   const words = (el, text) => { if (el) el.textContent = text; };
-  words($('prompt'), 'Tap a floor to step inside');
+  words($('prompt'), 'Tap a floor to light it, tap again to go in');
   words($('unit-hint'), 'Tap a room for details. Double-tap to go in.');
   words(document.querySelector('.room-card-hint'), 'Tap anywhere to close');
   const cardEl = $('room-card');
@@ -72,6 +72,25 @@
     if (gap(event.touches) < pinch.from * 0.65 && !back.hidden) { pinch.done = true; esc(); }
   }, { capture: true, passive: true });
   document.addEventListener('touchend', (event) => { if (event.touches.length < 2) pinch = null; }, { capture: true, passive: true });
+
+  /* The orbit's drag hint (2026-12-14, owner: "when the guide stops speaking when entering the orbit the user on the
+     phone doesnt get the notion that they can drag round"): once the orbit is free (no guided tour, no choice on
+     screen), 2.5 s without a touch brings the swiping hand with "Drag to turn the house", once per visit. A drag of
+     the orbit before then means it is not needed. */
+  let orbitTurned = false;
+  new MutationObserver(() => { if (app.classList.contains('dragging') && app.dataset.mode === 'building') orbitTurned = true; }).observe(app, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('site-orbit', () => {
+    const ready = setInterval(() => {
+      if (orbitTurned) { clearInterval(ready); return; }
+      const choice = document.querySelector('.guide-choice');
+      const free = app.dataset.mode === 'building' && !document.documentElement.classList.contains('guide-on') && !(choice && !choice.hidden);
+      if (!free || !window.dragHint) return;
+      clearInterval(ready);
+      window.dragHint.show('Drag to turn the house', 2500);
+    }, 300);
+  });
+  /* The orbit's hint goes when the visitor leaves the orbit. */
+  new MutationObserver(() => { if (app.dataset.mode !== 'building' && window.dragHint) window.dragHint.hide(); }).observe(app, { attributes: true, attributeFilter: ['data-mode'] });
 
   /* Android's back gesture (and a browser's back button): steps back inside the site while there is somewhere to go back
      to, and leaves the site only from the whole house view. */

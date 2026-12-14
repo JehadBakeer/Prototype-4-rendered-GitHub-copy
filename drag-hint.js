@@ -72,7 +72,7 @@ html[lang="ar"] .drag-hint-text { letter-spacing: 0; }
   const restart = () => {
     if (!box || held || box.classList.contains('on')) return;
     clearTimeout(waitTimer);
-    waitTimer = setTimeout(appear, SHOW_AFTER);
+    waitTimer = setTimeout(appear, waitFor);
     timers.push(waitTimer);
   };
   const appear = () => {
@@ -88,9 +88,16 @@ html[lang="ar"] .drag-hint-text { letter-spacing: 0; }
   /* Only a scroll down (leaving the stop) puts it away: the scroll up that brought the visitor in may still be running out. */
   const onWheel = (event) => { if (event.deltaY > 0) put(); };
 
-  const show = () => {
-    if (used) return;
+  /* show(text, wait): each text once per page load. The orbit's own hint on phones and tablets (2026-12-14, owner: "the
+     user on the phone doesnt get the notion that they can drag round") uses its own words and a shorter wait. */
+  const usedFor = new Set();
+  let waitFor = SHOW_AFTER;
+  const show = (text = 'Drag to look around', wait = SHOW_AFTER) => {
+    if (usedFor.has(text)) return;
+    usedFor.add(text);
     used = true;
+    if (box) put();
+    waitFor = wait;
     if (!document.getElementById('drag-hint-style')) {
       const style = Object.assign(document.createElement('style'), { id: 'drag-hint-style', textContent: css });
       document.head.append(style);
@@ -98,7 +105,7 @@ html[lang="ar"] .drag-hint-text { letter-spacing: 0; }
     box = document.createElement('div');
     box.className = 'drag-hint';
     box.setAttribute('role', 'status');
-    box.innerHTML = `<i class="drag-hint-ring r" aria-hidden="true"></i><i class="drag-hint-ring l" aria-hidden="true"></i><i class="drag-hint-trail r" aria-hidden="true"></i><i class="drag-hint-trail l" aria-hidden="true"></i><span class="drag-hint-hand" aria-hidden="true"><span class="drag-hint-glass"></span>${HAND}</span><span class="drag-hint-text">Drag to look around</span>`;
+    box.innerHTML = `<i class="drag-hint-ring r" aria-hidden="true"></i><i class="drag-hint-ring l" aria-hidden="true"></i><i class="drag-hint-trail r" aria-hidden="true"></i><i class="drag-hint-trail l" aria-hidden="true"></i><span class="drag-hint-hand" aria-hidden="true"><span class="drag-hint-glass"></span>${HAND}</span><span class="drag-hint-text">${text}</span>`;
     (document.getElementById('stage') || document.body).append(box);
     IDLE_EVENTS.forEach((type) => window.addEventListener(type, restart, true));
     restart();

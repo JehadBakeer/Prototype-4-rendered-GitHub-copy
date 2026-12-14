@@ -35,6 +35,8 @@
     'Click anywhere to close': 'انقر في أي مكان للإغلاق',
     'Tap anywhere to close': 'المس أي مكان للإغلاق',
     'Tap a floor to step inside': 'المس طابقًا للدخول',
+    'Tap a floor to light it, tap again to go in': 'المس طابقًا لإبرازه، ثم المسه مرة أخرى للدخول',
+    'Drag to turn the house': 'اسحب لتدوير المنزل',
     'Tap a room for details. Double-tap to go in.': 'المس غرفة لعرض تفاصيلها، والمسها مرتين للدخول.',
     'Back': 'رجوع',
     'Point at a floor, then click or scroll up to step inside': 'أشر إلى طابق ثم انقر أو مرّر للأعلى للدخول',
