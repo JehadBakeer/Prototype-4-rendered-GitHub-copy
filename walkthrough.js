@@ -765,9 +765,12 @@
         videos.delete(file);
       }
     });
+    /* On a phone or tablet the films are only fetched into memory, not opened in a player each (2026-12-14, owner: "it
+       still lags on my iphone when the room im in has many connections"): an iPhone decoding five or six films at
+       once to their first frame stalled the turning view. The film's player opens on the tap, from memory. */
     const films = [...wanted].map((file) => async () => {
       await fileUrlOf(file);
-      if (!videos.has(file)) await videoReady(videoFor(file));
+      if (!TOUCH && !videos.has(file)) await videoReady(videoFor(file));
     });
     /* On a phone or tablet the next stops' pictures are only fetched into memory, not made ready on the graphics card:
        readying each one (a 4096 x 2048 picture drawn and handed over) stalled the turning view, and a phone holds just
