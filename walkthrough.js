@@ -288,18 +288,20 @@
         const fit = Math.min(1, maxSize / img.naturalWidth, maxSize / img.naturalHeight);
         const w = full ? Math.min(maxSize, pow(img.naturalWidth)) : Math.round(img.naturalWidth * fit);
         const h = full ? Math.min(maxSize / 2, w / 2) : Math.round(img.naturalHeight * fit);
-        /* Phones and tablets (2026-12-14, owner: the pictures "appear to be cut and reordered vertically"): the picture is
-           turned upside down on a canvas here, by hand, so no phone browser's own flipping (WebGL's or createImageBitmap's,
-           which some get wrong) is relied on. */
-        const source = Object.assign(document.createElement('canvas'), { width: w, height: h });
-        const pen = source.getContext('2d');
-        pen.translate(0, h);
-        pen.scale(1, -1);
-        pen.drawImage(img, 0, 0, w, h);
+        /* A picture is drawn onto a canvas only when it has to be made smaller, and that canvas is let go straight after
+           (2026-12-14, owner: "on my iphone the drag doesnt work anymore" after every picture went through a 4096 x 2048
+           canvas: iPhones allow only so much canvas memory in a page). */
+        let source = img;
+        if (img.naturalWidth !== w || img.naturalHeight !== h) {
+          source = Object.assign(document.createElement('canvas'), { width: w, height: h });
+          source.getContext('2d').drawImage(img, 0, 0, w, h);
+        }
         const texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        if (source !== img) { source.width = 0; source.height = 0; }
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, full ? gl.REPEAT : gl.CLAMP_TO_EDGE);
