@@ -142,7 +142,9 @@
      file at a time, only while nothing moves and nothing nearer is waiting (planAhead's jobs go first). It stops at a
      budget the device can carry (KEEP_BUDGET: 75 MB per GB the browser reports, at most 1.2 GB; about 600 MB on the
      8 GB laptop), so a 4K set never pushes the laptop into swapping; past it, files load when needed as before. ---------- */
-  const KEEP_BUDGET = Math.min(1200, (navigator.deviceMemory || 4) * 75) * 1e6;
+  /* Phones and tablets (2026-12-13, touch.js): a phone keeps at most 200 MB and a tablet 300 MB, as their browsers close
+     a page that holds much more (iPhones and iPads report no memory size at all). */
+  const KEEP_BUDGET = Math.min(window.SiteTouch && SiteTouch.small ? 200 : window.SiteTouch && SiteTouch.touch ? 300 : 1200, (navigator.deviceMemory || 4) * 75) * 1e6;
   const keeper = { bytes: 0, files: 0, held: [], started: false, done: false };
   const counted = new Set();
   const keepAll = async (extra = []) => {

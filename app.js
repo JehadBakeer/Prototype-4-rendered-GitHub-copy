@@ -97,7 +97,10 @@
     const box = stageBox();
     /* Never narrower than the screen (2026-12-07, owner: "why is there side bars"): on a wide screen the plan and its
        films are made wide enough to reach both sides, rather than leaving bars of blurred ground beside them. */
-    const scale = Math.max((box.height * PLAN_ZOOM) / plans.height, box.width / plans.width);
+    let scale = Math.max((box.height * PLAN_ZOOM) / plans.height, box.width / plans.width);
+    /* A screen standing upright (phones and tablets held upright, 2026-12-13): sized by its width instead, so the house's
+       rooms (nearly the picture's whole width) reach across it rather than running off both sides. */
+    if (box.height > box.width) scale = box.width / (plans.width * 0.92);
     const w = plans.width * scale;
     const h = plans.height * scale;
     return { x: (box.width - w) / 2, y: (box.height - h) / 2, w, h };
@@ -1156,7 +1159,15 @@
 
   /* ---------- The room card, floating over its room (tour.js openRoomCard, placeRoomCard) ---------- */
   const card = { el: $('room-card'), target: null };
-  const ROOM_CARD = { grow: 1.4, minWidth: 420, maxWidth: 0.6, maxHeight: 0.7, edge: 16, top: 76, bottom: 76 };
+  const ROOM_CARD_WIDE = { grow: 1.4, minWidth: 420, maxWidth: 0.6, maxHeight: 0.7, edge: 16, top: 76, bottom: 76 };
+  /* On a phone (2026-12-13, touch.js) the card is narrower and may use nearly the whole screen's height (app.css lets its
+     words scroll); held upright it takes the screen's width. */
+  const ROOM_CARD_PHONE = { grow: 1.4, minWidth: 300, maxWidth: 0.62, maxHeight: 0.9, edge: 10, top: 54, bottom: 10 };
+  let ROOM_CARD = ROOM_CARD_WIDE;
+  const roomCardSize = () => {
+    const phone = window.SiteTouch && SiteTouch.small;
+    ROOM_CARD = !phone ? ROOM_CARD_WIDE : window.innerHeight > window.innerWidth ? { ...ROOM_CARD_PHONE, minWidth: 9999, maxWidth: 1, top: 64 } : ROOM_CARD_PHONE;
+  };
   function openRoomCard(entry) {
     if (mode !== 'floor' || busy) return;
     const { room, space, walkable } = entry;
@@ -1196,6 +1207,7 @@
   }
   function placeRoomCard() {
     if (card.el.hidden || !card.target) return;
+    roomCardSize();
     const points = card.target.room.outline.map(toStage);
     const xs = points.map((p) => p[0]);
     const ys = points.map((p) => p[1]);
@@ -1847,10 +1859,13 @@
         const total2 = all.reduce((s, [, t]) => s + t, 0);
         if (total2) fill.style.transform = `scaleX(${Math.min(1, all.reduce((s, [g]) => s + g, 0) / total2)})`;
       };
-      const dragSrc = orbit.drag || 'orbit-drag.mp4';
+      let dragSrc = orbit.drag || 'orbit-drag.mp4';
+      /* A phone (2026-12-13, touch.js): its screen is about as wide as the 854 x 480 drag copy, so that copy is its one orbit
+         film (47 MB instead of 162 MB over mobile data); it turns, scrubs and drags on it alone. */
+      if (window.SiteTouch && SiteTouch.small) { orbit.video = dragSrc; dragSrc = null; }
       const [forwardUrl, dragUrl] = await Promise.all([
         fetchWhole(orbit.video, tell('forward')).catch(() => orbit.video),
-        fetchWhole(dragSrc, tell('drag')).catch(() => null),
+        dragSrc ? fetchWhole(dragSrc, tell('drag')).catch(() => null) : null,
         live ? live.load(tell('model')).then(() => { liveOk = live.ok(); }).catch(() => { liveOk = false; }) : null,
       ]);
       video.src = forwardUrl;
