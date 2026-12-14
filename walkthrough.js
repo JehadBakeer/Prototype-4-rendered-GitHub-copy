@@ -83,6 +83,7 @@
      card at 4096 x 2048 at most (an 8192 x 4096 one is 100+ MB there, and several at once overran a phone's memory, so
      pictures came up broken), and only 3 are kept there at a time (8 on a computer or tablet). */
   const PHONE = !!(window.SiteTouch && SiteTouch.small);
+  const TOUCH = !!(window.SiteTouch && SiteTouch.touch);
   const maxSize = Math.min(gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 8192, PHONE ? 4096 : Infinity);
   const ON_CARD = PHONE ? 3 : 8;
 
@@ -123,7 +124,10 @@
   /* held: set by app.js while one of its films plays (a flight, a floor switch), so no quiet loading competes with it
      (2026-12-10, smoothness: the flight out of a floor dropped about 40 of its 153 frames). */
   let held = false;
-  const quietFrame = async () => { do { await frame(); } while (busy || held); };
+  /* Phones and tablets (2026-12-14, owner: "the lag persists on some images"): nothing is prepared while a finger turns
+     the view, so the stops with many ways out (each readying its neighbours) turn as smoothly as the rest. */
+  const turning = () => TOUCH && stage.classList.contains('dragging');
+  const quietFrame = async () => { do { await frame(); } while (busy || held || turning()); };
   const runAhead = async () => {
     if (ahead.running) return;
     ahead.running = true;
@@ -225,7 +229,7 @@
     /* A phone takes the plain way below (picture -> canvas at 4096 x 2048 -> graphics card, flipped by WebGL itself): the
        banded upload relies on createImageBitmap flipping each band, which not every phone browser does, and a band laid
        the wrong way up shows as a broken, striped panorama (2026-12-14). */
-    const promise = gl && window.createImageBitmap && !PHONE ? (async () => {
+    const promise = gl && window.createImageBitmap && !TOUCH ? (async () => {
       const blob = await fileOf(imageOf());
       /* Not flipped whole here (2026-12-10, smoothness: flipping a whole 8192 x 4096 picture held the page ~150 ms for each
          picture readied on a plan); each band is flipped as it is cut, below. */
@@ -284,14 +288,17 @@
         const fit = Math.min(1, maxSize / img.naturalWidth, maxSize / img.naturalHeight);
         const w = full ? Math.min(maxSize, pow(img.naturalWidth)) : Math.round(img.naturalWidth * fit);
         const h = full ? Math.min(maxSize / 2, w / 2) : Math.round(img.naturalHeight * fit);
-        let source = img;
-        if (img.naturalWidth !== w || img.naturalHeight !== h) {
-          source = Object.assign(document.createElement('canvas'), { width: w, height: h });
-          source.getContext('2d').drawImage(img, 0, 0, w, h);
-        }
+        /* Phones and tablets (2026-12-14, owner: the pictures "appear to be cut and reordered vertically"): the picture is
+           turned upside down on a canvas here, by hand, so no phone browser's own flipping (WebGL's or createImageBitmap's,
+           which some get wrong) is relied on. */
+        const source = Object.assign(document.createElement('canvas'), { width: w, height: h });
+        const pen = source.getContext('2d');
+        pen.translate(0, h);
+        pen.scale(1, -1);
+        pen.drawImage(img, 0, 0, w, h);
         const texture = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, source);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -760,7 +767,10 @@
       await fileUrlOf(file);
       if (!videos.has(file)) await videoReady(videoFor(file));
     });
-    const stops = [...new Set(out.map((link) => link.to))].map((key) => () => loadPicture(key, true));
+    /* On a phone or tablet the next stops' pictures are only fetched into memory, not made ready on the graphics card:
+       readying each one (a 4096 x 2048 picture drawn and handed over) stalled the turning view, and a phone holds just
+       a few on the card at once anyway. */
+    const stops = [...new Set(out.map((link) => link.to))].map((key) => () => (TOUCH ? fileOf((realOf(key) || tour.rooms[key]).image) : loadPicture(key, true)));
     planAhead([...films, ...stops]);
   };
   /* Resolves once the video's first frame is on screen. */
@@ -995,7 +1005,7 @@
       await Walkthrough.ready;
       const known = (key) => tour.rooms[key];
       planAhead([
-        ...ready.filter(known).map((key) => () => loadPicture(key, true)),
+        ...ready.filter(known).map((key) => () => (TOUCH ? fileOf((realOf(key) || tour.rooms[key]).image) : loadPicture(key, true))),
         ...keys.filter(known).map((key) => () => fileOf(tour.rooms[key].image)),
       ]);
     },
