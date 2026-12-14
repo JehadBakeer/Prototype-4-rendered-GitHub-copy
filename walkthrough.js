@@ -79,7 +79,12 @@
   }
   /* What part of the full circle a stop's picture covers: from its left edge, going right. A picture with no range covers the whole 360°, its middle looking along +z. */
   const rangeOf = (key) => tour.rooms[key].range || { left: 180, width: 360 };
-  const maxSize = gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 8192;
+  /* A phone (2026-12-14, owner: "the phone version has a broken panoram that lags"): its 360 pictures go to the graphics
+     card at 4096 x 2048 at most (an 8192 x 4096 one is 100+ MB there, and several at once overran a phone's memory, so
+     pictures came up broken), and only 3 are kept there at a time (8 on a computer or tablet). */
+  const PHONE = !!(window.SiteTouch && SiteTouch.small);
+  const maxSize = Math.min(gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 8192, PHONE ? 4096 : Infinity);
+  const ON_CARD = PHONE ? 3 : 8;
 
   /* The camera's axes for a view, the same way the 3D camera's lookAt builds them. */
   const axes = ({ yaw, pitch }) => {
@@ -222,8 +227,9 @@
       /* Not flipped whole here (2026-12-10, smoothness: flipping a whole 8192 x 4096 picture held the page ~150 ms for each
          picture readied on a plan); each band is flipped as it is cut, below. */
       const options = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-      let bmp = await createImageBitmap(blob, options);
       const full = rangeOf(key).width >= 360;
+      /* On a phone a full circle is decoded straight at the card's size, never whole at 8192 x 4096 first. */
+      let bmp = await createImageBitmap(blob, PHONE && full ? { ...options, resizeWidth: maxSize, resizeHeight: maxSize / 2, resizeQuality: 'high' } : options);
       const pow = (n) => 2 ** Math.round(Math.log2(n));
       const fit = Math.min(1, maxSize / bmp.width, maxSize / bmp.height);
       const w = full ? Math.min(maxSize, pow(bmp.width)) : Math.round(bmp.width * fit);
@@ -302,7 +308,7 @@
     const idOf = (k) => (realOf(k) ? realOf(k).id : k);
     const keep = new Set([idOf(room), key, ...(tour && room ? tour.links.filter((link) => link.from === room).map((link) => idOf(link.to)) : [])]);
     for (const old of [...pictures.keys()]) {
-      if (pictures.size <= 8) break;
+      if (pictures.size <= ON_CARD) break;
       if (keep.has(old)) continue;
       pictures.get(old).then((p) => { if (gl && p.texture) gl.deleteTexture(p.texture); }).catch(() => {});
       pictures.delete(old);

@@ -172,6 +172,33 @@
     return voices.get(file);
   };
   const preloadVoices = () => ['01_opening.mp3', '02_orbit.mp3', '03_ground_floor_intro.mp3', '13_kitchen_transition.mp3', ...PARTS.map((p) => p.file)].forEach(voiceOf);
+  /* Phones (2026-12-14, owner: "the voice repeats itself"): iPhones and many Android phones let a recording play later
+     from code only if it was started once by a tap, and they ignore a jump to a time in a recording that has not loaded
+     yet, so it started again from its beginning and the guide said his earlier lines again. On the visitor's first tap
+     every recording is started and stopped at once, silently, and loaded; say() below waits for a recording to load
+     before jumping into it, and checks the jump took. */
+  let primed = false;
+  const primeVoices = () => {
+    if (primed) return;
+    primed = true;
+    preloadVoices();
+    voices.forEach((a) => {
+      if (a instanceof FakeVoice || a === speaking) return;
+      try { a.load(); } catch (error) { /* still playable */ }
+      a.muted = true;
+      const p = a.play();
+      const back = () => { if (a !== speaking) { a.pause(); a.currentTime = 0; } a.muted = false; };
+      if (p && p.then) p.then(back, back); else back();
+    });
+  };
+  ['pointerdown', 'keydown'].forEach((type) => window.addEventListener(type, primeVoices, { capture: true, once: true }));
+  const loaded = (a) => (a instanceof FakeVoice || a.readyState >= 1 ? Promise.resolve() : new Promise((done) => {
+    a.addEventListener('loadedmetadata', done, { once: true });
+    a.addEventListener('error', done, { once: true });
+    if (a.preload !== 'auto') a.preload = 'auto';
+    try { a.load(); } catch (error) { done(); }
+    setTimeout(done, 6000);
+  }));
   let speaking = null;
   const duck = (on) => { if (window.Sound && Sound.duck) Sound.duck(on); };
   const hush = () => { if (speaking) { speaking.pause(); speaking = null; } duck(false); const h = H(); if (h && h.lightRooms) h.lightRooms([]); if (h && h.lightFloors) h.lightFloors([]); if (typeof clearFacts === 'function') clearFacts(); };
@@ -205,8 +232,11 @@
   /* Plays a recording from one time to another (null = to its end), pausing with the guide. */
   const say = async (token, file, from = 0, to = null) => {
     const a = voiceOf(file);
-    a.currentTime = from;
     speaking = a;
+    await loaded(a);
+    alive(token);
+    a.muted = false;
+    a.currentTime = from;
     duck(true);
     /* Soft entrance (owner 12-12: "starts too sudden, it startles me", then "starts late, make it start at the very
        beginning"): he starts at once, fading up over 0.5 s at the start of a recording (0.3 s for later lines). */
@@ -219,7 +249,12 @@
         alive(token);
         const now = performance.now();
         if (paused) { if (!a.paused) a.pause(); last = now; await frame(); continue; }
-        if (a.paused && !a.ended) { await a.play().catch(() => {}); last = performance.now(); }
+        if (a.paused && !a.ended) {
+          await a.play().catch(() => {});
+          last = performance.now();
+          /* The jump did not take (a phone that dropped it): made again now the recording plays. */
+          if (heard === 0 && Math.abs(a.currentTime - from) > 0.4) a.currentTime = from;
+        }
         heard += (now - last) / 1000;
         last = now;
         if ('volume' in a) { const k = Math.min(1, heard / fade); a.volume = k * k * (3 - 2 * k); }
