@@ -1,0 +1,8 @@
+# Kept on this PC only, not online:
+# the capture tools and the local start button, the whole orbit films (online they are split into .part files),
+# and Book a visit requests (private names and phone numbers).
+tools/
+Start site.bat
+orbit.mp4
+orbit-drag.mp4
+data/
