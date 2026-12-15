@@ -1896,8 +1896,15 @@
       /* A phone (2026-12-13, touch.js): its screen is about as wide as the 854 x 480 drag copy, so that copy is its one orbit
          film (47 MB instead of 162 MB over mobile data); it turns, scrubs and drags on it alone. */
       if (window.SiteTouch && SiteTouch.small) { orbit.video = dragSrc; dragSrc = null; }
+      /* Phones on a slow connection (2026-12-15, owner: "reduce the loading time so that i can test it on a phone with a
+         bad connection"): a phone gets light copies made for its screen: the orbit at 640 x 360 (7 MB instead of 47 MB)
+         and every flight at 854 x 480 in flights/phone/ (6 MB instead of 31 MB); the films' frames and timing are the same. */
+      if (window.SiteTouch && SiteTouch.small) {
+        orbit.video = 'orbit-phone.mp4';
+        if (flights) flights = JSON.parse(JSON.stringify(flights).replace(/"flights\/(?!phone\/)/g, '"flights/phone/'));
+      }
       const [forwardUrl, dragUrl] = await Promise.all([
-        fetchWhole(orbit.video, tell('forward')).catch(() => orbit.video),
+        fetchWhole(orbit.video, tell('forward')).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward')).catch(() => 'orbit-drag.mp4') : orbit.video)),
         dragSrc ? fetchWhole(dragSrc, tell('drag')).catch(() => null) : null,
         live ? live.load(tell('model')).then(() => { liveOk = live.ok(); }).catch(() => { liveOk = false; }) : null,
       ]);

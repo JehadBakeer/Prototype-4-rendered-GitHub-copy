@@ -983,6 +983,9 @@
       /* Phones (2026-12-14, owner: "the photo real images are fine just the normal ones lag"): the stops' own 8192 x 4096
          pictures took a phone a long, memory-hungry decode and shrink each time; a phone reads 4096 x 2048 copies in
          shots/phone/ instead (the size the photoreal ones already are). */
+      /* And the moves between stops: 854 x 480 copies in moves/phone/ (24 MB instead of 71 MB, 2026-12-15, owner: a phone
+         on a bad connection). */
+      if (PHONE) tour.links.forEach((link) => (link.clips || []).forEach((clip) => { if (/^moves\/[^/]+\.mp4$/.test(clip.file)) clip.file = clip.file.replace('moves/', 'moves/phone/'); }));
       if (PHONE) Object.values(tour.rooms).forEach((stop) => { if (stop.image && /^shots\/[^/]+\.jpg$/.test(stop.image)) stop.image = stop.image.replace('shots/', 'shots/phone/'); });
       loading.classList.add('off');
       return tour;
