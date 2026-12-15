@@ -558,7 +558,7 @@
   }).sort((a, b) => areaOf(a.screen) - areaOf(b.screen))[0] || null;
   /* The stair's ways off this floor carry the live site's names: down to Family Living, up to the Roof Majlis. */
   const LIVE_NAMES = { 'ground floor': 'Family Living', roof: 'Roof Majlis' };
-  const addWay = ({ label, outline: given, button, soon, act, bottom, soft, corners }) => {
+  const addWay = ({ label, outline: given, button, soon, act, bottom, soft, corners, dot }) => {
     /* A soft patch is a fixed area round its button (16° by 20°): the live site's 1.6 m patch, near the eye. */
     const outline = soft && button ? [[button.yaw + 8, button.pitch + 10], [button.yaw - 8, button.pitch + 10], [button.yaw - 8, button.pitch - 10], [button.yaw + 8, button.pitch - 10]] : given;
     const name = LIVE_NAMES[label.toLowerCase()] || label;
@@ -582,7 +582,7 @@
       group.append(shape);
     });
     doorsBox.append(group);
-    const way = { element, group, outline, corners, act, screen: null, target: middleOf(outline) };
+    const way = { element, group, outline, corners, act, screen: null, target: dot || middleOf(outline) };
     element.addEventListener('pointerenter', () => setHot(way));
     element.addEventListener('pointerleave', () => setHot(null));
     element.addEventListener('focus', () => setHot(way));
@@ -598,7 +598,7 @@
     setHot(null);
     buttons = [];
     tour.links.filter((link) => link.from === room).forEach((link) => {
-      addWay({ label: link.label, outline: link.door, button: link.button, bottom: link.bottom, soft: link.soft, corners: link.corners, act: () => go(link) });
+      addWay({ label: link.label, outline: link.door, button: link.button, bottom: link.bottom, soft: link.soft, corners: link.corners, dot: link.dot, act: () => go(link) });
     });
     /* The live site has no "coming soon" here: the stair's ways are ways like the rest (they open those floors' plans). */
     (tour.placeholders || []).filter((spot) => spot.room === room).forEach((spot) => {

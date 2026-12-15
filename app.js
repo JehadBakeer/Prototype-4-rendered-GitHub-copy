@@ -114,9 +114,11 @@
       const hw = HOUSE.x1 - HOUSE.x0;
       const hh = HOUSE.y1 - HOUSE.y0;
       scale = Math.min((box.width - 16) / (plans.width * hw), room / (plans.height * hh));
+      /* No side bars (2026-12-15, owner: "Remove the side bars"): never narrower than the screen. */
+      scale = Math.max(scale, box.width / plans.width);
       const w = plans.width * scale;
       const h = plans.height * scale;
-      const cx = box.width / 2 - (HOUSE.x0 + hw / 2) * w;
+      const cx = (box.width - w) / 2;
       const cy = top + room / 2 - (HOUSE.y0 + hh / 2) * h;
       return { x: cx, y: cy, w, h };
     }
