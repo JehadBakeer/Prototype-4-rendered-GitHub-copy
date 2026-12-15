@@ -171,7 +171,16 @@
     }
     return voices.get(file);
   };
-  const preloadVoices = () => ['01_opening.mp3', '02_orbit.mp3', '03_ground_floor_intro.mp3', '13_kitchen_transition.mp3', ...PARTS.map((p) => p.file)].forEach(voiceOf);
+  /* The welcome and the orbit's question load first; the rest only once they are in (2026-12-15, owner on a slow phone:
+     the question arrived late, after the choice was already on screen). */
+  let preloading = false;
+  const preloadVoices = () => {
+    if (preloading) return;
+    preloading = true;
+    const first = ['01_opening.mp3', '02_orbit.mp3'].map(voiceOf);
+    const rest = () => ['03_ground_floor_intro.mp3', '13_kitchen_transition.mp3', ...PARTS.map((p) => p.file)].forEach(voiceOf);
+    Promise.all(first.map((a) => loaded(a))).then(rest, rest);
+  };
   /* Phones (2026-12-14, owner: "the voice repeats itself"): a phone ignores a jump to a time in a recording that has not
      loaded yet, so it started again from its beginning and the guide said his earlier lines again. say() below waits for
      a recording to load before jumping into it, and checks the jump took. (Starting every recording silently on the first
@@ -633,7 +642,10 @@
   const cAlone = Object.assign(document.createElement('button'), { type: 'button', className: 'guide-pill', textContent: 'Explore on my own' });
   choice.append(cGuided, cAlone);
   document.body.append(choice);
-  const hideChoice = () => { choice.hidden = true; };
+  /* Once the choice is gone (picked, or the visitor moved on), its question is never asked: it cannot turn up late in
+     another room (2026-12-15, owner: "when I go into the entrance he says the options"). */
+  let asking = -1;
+  const hideChoice = () => { choice.hidden = true; if (asking === run) { run += 1; hush(); } asking = -1; };
   cGuided.addEventListener('click', () => { hideChoice(); hush(); startGuided(); });
   cAlone.addEventListener('click', () => { hideChoice(); hush(); });
 
@@ -673,7 +685,7 @@
   setInterval(() => {
     const h = H();
     const idle = !!h && !h.busy && !(W() && W().busy) && current < 0 && !locked;
-    if (!choice.hidden && h && h.mode !== 'building') { choice.hidden = true; hush(); }
+    if (!choice.hidden && h && h.mode !== 'building') { hideChoice(); hush(); }
     const still = document.getElementById('tour-still');
     const free = idle && (!still || still.hidden) && choice.hidden;
     if (continueTo && placeNow() !== continueTo.at) continueTo = null;
@@ -697,12 +709,16 @@
     if (skipped && openingToken === run) { run += 1; hush(); }
     else {
       /* The welcome finishes before the question is asked. */
-      const a = voices.get('01_opening.mp3');
-      while (a && !a.paused && !a.ended && openingToken === run) await frame();
+      /* (Its own clock: on a phone the one shared player says it.) */
+      const a = () => clockOf('01_opening.mp3');
+      while (a() && !a().paused && !a().ended && openingToken === run) await frame();
     }
     preloadVoices();
+    const h = H();
+    if (h && h.mode !== 'building') return;
     choice.hidden = false;
     const token = ++run;
+    asking = token;
     say(token, '02_orbit.mp3').catch(() => {});
   });
 })();
