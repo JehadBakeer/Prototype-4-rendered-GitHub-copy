@@ -183,6 +183,37 @@
     try { a.load(); } catch (error) { done(); }
     setTimeout(done, 6000);
   }));
+  /* Phones and tablets (2026-12-15, owner: "at the end of the landing he doesn't say the options; when I go into the
+     entrance he says the options"): an iPhone lets a recording start only from a tap, so the orbit's line waited for the
+     next tap. There one player says every line: it is started (silent) on the visitor's first tap, which lets it play
+     later lines without a tap; it never plays two at once. */
+  const TOUCH_VOICE = !!(window.SiteTouch && SiteTouch.touch);
+  const player = TOUCH_VOICE ? Object.assign(new Audio(), { preload: 'auto' }) : null;
+  if (player) {
+    const unlock = () => {
+      ['pointerdown', 'touchend', 'click'].forEach((type) => document.removeEventListener(type, unlock, true));
+      if (player.dataset.file) return;
+      player.muted = true;
+      player.src = VOICE + '02_orbit.mp3';
+      const p = player.play();
+      const after = () => { if (!player.dataset.file) player.pause(); player.muted = false; };
+      if (p && p.then) p.then(after, after); else after();
+    };
+    ['pointerdown', 'touchend', 'click'].forEach((type) => document.addEventListener(type, unlock, true));
+  }
+  const voiceFor = (file) => {
+    const a = voiceOf(file);
+    if (!player || a instanceof FakeVoice) return a;
+    if (player.dataset.file !== file) {
+      player.pause();
+      player.dataset.file = file;
+      player.muted = false;
+      player.src = a.src;
+    }
+    return player;
+  };
+  /* The recording's own clock: on a phone, the one player while it holds this file. */
+  const clockOf = (file) => (player && player.dataset.file === file ? player : voiceOf(file));
   let speaking = null;
   const duck = (on) => { if (window.Sound && Sound.duck) Sound.duck(on); };
   const hush = () => { if (speaking) { speaking.pause(); speaking = null; } duck(false); const h = H(); if (h && h.lightRooms) h.lightRooms([]); if (h && h.lightFloors) h.lightFloors([]); if (typeof clearFacts === 'function') clearFacts(); };
@@ -215,7 +246,7 @@
   };
   /* Plays a recording from one time to another (null = to its end), pausing with the guide. */
   const say = async (token, file, from = 0, to = null) => {
-    const a = voiceOf(file);
+    const a = voiceFor(file);
     speaking = a;
     await loaded(a);
     alive(token);
@@ -261,8 +292,7 @@
   };
   /* Waits until the recording reaches time t (seconds in the file), or its line has ended. */
   const untilAudio = async (token, file, t, line) => {
-    const a = voiceOf(file);
-    while (!line.done && a.currentTime < t) { alive(token); await frame(); }
+    while (!line.done && clockOf(file).currentTime < t) { alive(token); await frame(); }
     alive(token);
   };
   /* Pictures shown at set words (owner 12-11: "align what he says with what is shown"): [time into the step, picture]. */
@@ -574,9 +604,8 @@
   const lightFloors = (levels) => { const h = H(); if (h && h.lightFloors) h.lightFloors(levels); };
   /* Runs a recording's cues, each at its time in the file: { fact }, { clearFacts }, { floors: [levels] }. */
   const runCues = async (token, file, cues) => {
-    const a = voiceOf(file);
     for (const cue of cues) {
-      while (a.currentTime < cue.t && !a.ended) { alive(token); await frame(); }
+      while (clockOf(file).currentTime < cue.t && !clockOf(file).ended) { alive(token); await frame(); }
       alive(token);
       if (cue.fact) showFact(cue.fact);
       if (cue.clearFacts) clearFacts();
