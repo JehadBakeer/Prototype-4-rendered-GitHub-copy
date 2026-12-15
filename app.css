@@ -252,3 +252,14 @@ html.small .loading.landing-on > .site-play { bottom: 18px; inset-inline-start: 
   html.touch:not(.small) .touch-back { top: calc(max(14px, env(safe-area-inset-top, 0px)) + 50px); }
   html.touch:not(.small) .app:has(.touch-back:not([hidden])) .to-orbit, html.touch:not(.small) .to-orbit { top: calc(max(14px, env(safe-area-inset-top, 0px)) + 50px) !important; }
 }
+
+/* Phones (2026-12-15, owner's iPhone screenshots): the guide's facts and bar sized for a small screen, so the plan's
+   "about 150 m²" no longer covers the room names. */
+html.small .guide-fact b { font-size: 26px; }
+html.small .guide-fact span, html.small[lang="ar"] .guide-fact span { font-size: 13px; letter-spacing: 0.12em; }
+html.small[lang="ar"] .guide-fact span { letter-spacing: 0; }
+html.small .guide-fact::before { inset: -18px -40px; }
+html.small .guide-facts { bottom: 18vh; }
+html.small .guide-facts.is-plan { top: 50px; }
+html.small .guide-bar { padding: 3px; gap: 2px; }
+html.small .guide-btn { width: 34px; height: 34px; } html.small .guide-btn svg { width: 17px; height: 17px; }

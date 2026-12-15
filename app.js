@@ -101,9 +101,18 @@
     /* A screen standing upright (phones and tablets held upright, 2026-12-13): sized by its width instead, so the house's
        rooms (nearly the picture's whole width) reach across it rather than running off both sides. */
     if (box.height > box.width) scale = box.width / (plans.width * 0.92);
+    /* A phone held sideways (2026-12-15, owner's iPhone screenshots: the top bar covered the plan's top rooms): the whole
+       plan fits between the top bar and the floor buttons. */
+    let top = 0;
+    let room = box.height;
+    if (window.SiteTouch && SiteTouch.small && box.width > box.height) {
+      top = 46;
+      room = box.height - 46 - 44;
+      scale = Math.min(box.width / plans.width, room / plans.height);
+    }
     const w = plans.width * scale;
     const h = plans.height * scale;
-    return { x: (box.width - w) / 2, y: (box.height - h) / 2, w, h };
+    return { x: (box.width - w) / 2, y: top + (room - h) / 2, w, h };
   };
   const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t });
 
@@ -1732,11 +1741,27 @@
     if (event.key === 'ArrowDown' || event.key === 'PageDown') step(1);
     if (event.key === 'ArrowUp' || event.key === 'PageUp') step(-1);
   });
-  window.addEventListener('resize', () => {
+  const onResize = () => {
     sizeView();
     placeVideo();
     if (mode === 'building') { drawGlow(); placeTip(); } else { drawPlan(); if (mode === 'floor' && liveOk) { live.showPlan(planFloor.level, planPlace()); mistWanted = true; } }
-  });
+  };
+  window.addEventListener('resize', onResize);
+  /* Phones (2026-12-15, owner's iPhone screenshots: the orbit film filled only the bottom-left of the screen while the
+     floor names sat in the right place): a phone browser can change the page's size (its bars sliding, a turn) with no
+     resize event, so the stage's size is checked every frame and everything placed again when it changes. */
+  let placedFor = '';
+  const keepPlaced = () => {
+    const box = stageBox();
+    const size = `${Math.round(box.width)}x${Math.round(box.height)}`;
+    if (size !== placedFor) {
+      const first = !placedFor;
+      placedFor = size;
+      if (!first) onResize();
+    }
+    requestAnimationFrame(keepPlaced);
+  };
+  requestAnimationFrame(keepPlaced);
 
   /* The live site's ring cursor: it grows over a floor, a room or a button. */
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
