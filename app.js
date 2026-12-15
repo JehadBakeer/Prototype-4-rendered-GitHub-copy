@@ -106,9 +106,19 @@
     let top = 0;
     let room = box.height;
     if (window.SiteTouch && SiteTouch.small && box.width > box.height) {
-      top = 46;
-      room = box.height - 46 - 44;
-      scale = Math.min(box.width / plans.width, room / plans.height);
+      /* Fitted to the house itself, not the whole picture with its lawns (2026-12-15, owner's screenshots: the plan
+         looked small): the rooms' outer edges on every floor sit within HOUSE of the picture. */
+      const HOUSE = { x0: 0.018, x1: 0.988, y0: 0.21, y1: 0.84 };
+      top = 84;
+      room = box.height - top - 46;
+      const hw = HOUSE.x1 - HOUSE.x0;
+      const hh = HOUSE.y1 - HOUSE.y0;
+      scale = Math.min((box.width - 16) / (plans.width * hw), room / (plans.height * hh));
+      const w = plans.width * scale;
+      const h = plans.height * scale;
+      const cx = box.width / 2 - (HOUSE.x0 + hw / 2) * w;
+      const cy = top + room / 2 - (HOUSE.y0 + hh / 2) * h;
+      return { x: cx, y: cy, w, h };
     }
     const w = plans.width * scale;
     const h = plans.height * scale;
