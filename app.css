@@ -263,3 +263,7 @@ html.small .guide-facts { bottom: 18vh; }
 html.small .guide-facts.is-plan { top: 50px; }
 html.small .guide-bar { padding: 3px; gap: 2px; }
 html.small .guide-btn { width: 34px; height: 34px; } html.small .guide-btn svg { width: 17px; height: 17px; }
+/* Phones and tablets (2026-12-15, owner: "when i have multiple nodes in front of me it lags"): each doorway's soft glow
+   is a blurred SVG shape, redrawn every frame while the view turns, and a phone slows with each one on screen. While a
+   finger turns the view they are hidden (the names stay); they come back as soon as it stops. */
+html.touch #tour.dragging .tour-way { visibility: hidden; }
