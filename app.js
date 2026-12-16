@@ -508,6 +508,21 @@
   };
   let mistWanted = false;
 
+  /* iPhones (2026-12-17, owner: "the phone site dragging on the orbit doesn't work"): Safari on an iPhone, above all in
+     Low Power Mode, will not start a film that was never started by a tap, and a film that never played shows no frame
+     for a jump, so the turn by hand (jumps in a still film) did nothing. On touch screens each orbit film is started
+     and stopped once inside a tap (the Play button, or the first touch on the orbit), which lets it play and jump from then on. */
+  let filmsUnlocked = false;
+  const unlockFilms = () => {
+    if (filmsUnlocked || !(window.SiteTouch && SiteTouch.touch)) return;
+    filmsUnlocked = true;
+    [video, dragVideo].forEach((film) => {
+      if (!film.getAttribute('src') || !film.paused) return;
+      const started = film.play();
+      if (started) started.then(() => { if (!openingOver || turn.on || drag) film.pause(); }).catch(() => { filmsUnlocked = false; });
+    });
+  };
+  view.addEventListener('touchend', () => { if (mode === 'building') unlockFilms(); }, { passive: true });
   view.addEventListener('pointerdown', (event) => {
     if (mode !== 'building' || busy) return;
     drag = { x: event.clientX, from: null, moved: false, id: event.pointerId };
@@ -1977,7 +1992,7 @@
         box.querySelector('p').hidden = true;
         box.querySelector('.load-track').hidden = true;
         const play = Object.assign(document.createElement('button'), { type: 'button', className: 'site-play', textContent: 'Play' });
-        play.addEventListener('click', () => { if (window.Sound) Sound.unlock(); play.remove(); go(); }, { once: true });
+        play.addEventListener('click', () => { if (window.Sound) Sound.unlock(); unlockFilms(); play.remove(); go(); }, { once: true });
         box.append(play);
         play.focus({ preventScroll: true });
       });
