@@ -530,6 +530,24 @@
         element.style.top = `${at.top}px`;
       }
     });
+    /* Buttons never sit on each other (2026-12-17, owner: "two overlapping buttons ... make sure that never happens"):
+       a button that would cover one already placed moves just above or below it, the nearest free place. */
+    const placed = [];
+    buttons.filter((way) => !way.element.hidden).sort((a, b) => parseFloat(a.element.style.top) - parseFloat(b.element.style.top)).forEach((way) => {
+      const el = way.element;
+      const x = parseFloat(el.style.left);
+      const y0 = parseFloat(el.style.top);
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const hits = (y) => placed.some((r) => Math.abs(r.x - x) * 2 < r.w + w + 8 && Math.abs(r.y - y) * 2 < r.h + h + 8);
+      let y = y0;
+      for (let k = 1; hits(y) && k < 8; k += 1) {
+        const step = Math.ceil(k / 2) * (h + 8) * (k % 2 ? -1 : 1);
+        y = y0 + step;
+      }
+      if (y !== y0) el.style.top = `${y}px`;
+      placed.push({ x, y, w, h });
+    });
     if (hotWay && !hotWay.screen && hotWay.element.hidden) setHot(null);
   };
   /* As the live site's (money-tour.js): at a stop each way is a dot (.tour-door) and its doorway (.tour-way), which fills
@@ -689,6 +707,7 @@
   /* The new interface (2026-12-17, owner's UI boards PDF): moving between rooms is the player's next / previous, so the
      doorways are neither drawn nor pressed (waysOff); a pause holds the guide's turns and the move films (paused). */
   let waysOff = true;
+  let skipMoves = (() => { try { return localStorage.getItem('wareef-moves') === 'off'; } catch (error) { return false; } })();
   let paused = false;
   /* A press on a doorway that does not move is a click on it; one that moves is a drag to look around, as anywhere else. */
   const CLICK_SLOP = 6;
@@ -927,6 +946,24 @@
     if (window.dragHint && window.dragHint.hold) window.dragHint.hold(true);
     /* Every film of the trip into memory and its player made ready, and every stop's picture made ready, before the first
        film starts (alongside its turn), so nothing loads between moves. */
+    /* Moves off (2026-12-17, owner: "chose whether to skip the transitions and end up at the next stop or go through them"):
+       a quick dip and the visitor stands at the trip's last stop, on the view the last film would have landed on. */
+    if (skipMoves) {
+      const lastLink = path[path.length - 1];
+      await loadPicture(lastLink.to).catch(() => {});
+      canvas.style.transition = 'opacity 0.18s ease';
+      canvas.style.opacity = '0';
+      await new Promise((done) => setTimeout(done, 190));
+      await arrive(lastLink.to, lastLink.end);
+      canvas.style.opacity = '1';
+      setTimeout(() => { canvas.style.transition = ''; }, 220);
+      busy = false;
+      showButtons();
+      if (window.dragHint && window.dragHint.hold) window.dragHint.hold(false);
+      prepareNext();
+      window.dispatchEvent(new CustomEvent('walk-stop', { detail: lastLink.to }));
+      return;
+    }
     let yaw = view.yaw;
     const films = path.map((link) => {
       const file = clipFor(link, yaw).file;
@@ -1087,6 +1124,8 @@
       paused = !!value;
       if (motion && motion.video) { if (paused) motion.video.pause(); else motion.video.play().catch(() => {}); }
     },
+    get skipMoves() { return skipMoves; },
+    set skipMoves(value) { skipMoves = !!value; try { localStorage.setItem('wareef-moves', skipMoves ? 'off' : 'on'); } catch (error) { /* private mode */ } },
     get waysOff() { return waysOff; },
     set waysOff(value) { waysOff = !!value; buttonsBox.hidden = waysOff; if (waysOff) setHot(null); },
     face(yaw, pitch) {

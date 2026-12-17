@@ -197,6 +197,7 @@
       <div class="wx-roomtop-row">
         <button class="wx-pill wx-floorbtn" type="button" data-el="floorBtn" aria-haspopup="true" aria-expanded="false"><span data-el="floorBtnText"></span>${ICON.chevron}</button>
         <div style="display:flex;gap:8px;align-items:center;pointer-events:auto">
+          <button class="wx-pill wx-moves" type="button" role="switch" data-el="movesBtn"></button>
           <button class="wx-pill" type="button" data-el="full2" hidden></button>
           <button class="wx-iconbtn" type="button" data-el="muteRoom"></button>
           <button class="wx-iconbtn" type="button" data-el="infoBtn">i</button>
@@ -304,6 +305,7 @@
   const switchLanguage = () => {
     if (window.siteLanguage) window.siteLanguage.set(ar() ? 'en' : 'ar');
     paint();
+    paintMoves();
   };
 
   const soundKey = 'site-sound';
@@ -326,6 +328,16 @@
   };
   $.mute.addEventListener('click', toggleSound);
   $.muteRoom.addEventListener('click', toggleSound);
+  /* The moves between rooms on or off (2026-12-17, owner: "chose whether to skip the transitions and end up at the next
+     stop or go through them, make that a switch"); kept for the next visit (walkthrough.js skipMoves). */
+  const paintMoves = () => {
+    const on = !(W() && W().skipMoves);
+    $.movesBtn.setAttribute('aria-checked', String(on));
+    $.movesBtn.innerHTML = `<span>${ar() ? 'الانتقالات' : 'Moves'}</span><i class="wx-switch${on ? ' is-on' : ''}"><b></b></i>`;
+    $.movesBtn.title = ar() ? (on ? 'إيقاف الانتقالات بين الغرف' : 'تشغيل الانتقالات بين الغرف') : (on ? 'Skip the moves between rooms' : 'Play the moves between rooms');
+  };
+  $.movesBtn.addEventListener('click', () => { if (W()) W().skipMoves = !W().skipMoves; paintMoves(); });
+  paintMoves();
 
   const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !touch;
   const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);

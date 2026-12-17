@@ -19,12 +19,14 @@ html.wx-mist .plan-shapes polygon.hot { fill: transparent !important; }
 .tour-way-edge { stroke: #ffe27a; }
 .tour-door, html[lang="ar"] .tour-door, .tour-doors-bottom .tour-door { gap: 9px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 999px; background: #24343c; border: 2px solid rgba(255, 255, 255, 0.9); color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); transition: background 0.2s ease, color 0.2s ease; }
 .tour-door .tour-door-name, html[lang="ar"] .tour-door .tour-door-name { position: static; transform: none; opacity: 1; clip-path: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: inherit; font-family: inherit; font-size: inherit; font-weight: inherit; letter-spacing: 0; text-transform: none; transition: none; }
-.tour-door::before { width: 11px; height: 11px; background: #ffed9c !important; border: 0 !important; opacity: 1; box-shadow: 0 0 0 3px rgba(255, 237, 156, 0.35); }
+.tour-door::before { width: 11px; height: 11px; background: #fff !important; border: 0 !important; opacity: 1; box-shadow: none; }
 .tour-door.is-hot, .tour-door:hover, .tour-door:focus-visible { background: #ffed9c; border-color: #ffed9c; color: #1c2a31; }
 .tour-door.is-hot::before, .tour-door:hover::before, .tour-door:focus-visible::before { background: #24343c !important; box-shadow: none; }
 .tour-door.is-soon { color: rgba(255, 255, 255, 0.6); }
 .tour-door.is-soon::before { background: rgba(255, 255, 255, 0.45); }
 .tour-doors-bottom { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+.tour-doors-bottom .chip, .tour-doors-bottom .chip:hover, html[lang="ar"] .tour-doors-bottom .chip { min-height: 40px; padding: 0 16px; border-radius: 999px; background: #24343c; border: 2px solid rgba(255, 255, 255, 0.9); color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-size: 14px; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
+.tour-doors-bottom .chip:hover { background: #ffed9c; border-color: #ffed9c; color: #1c2a31; }
 .tour-doors-bottom .tour-door.is-behind::before { color: #ffed9c; }
 .tour-doors-bottom .tour-door.is-behind:hover::before { color: #24343c; }
 /* the room's name button lights with the room pointed at (2026-12-17, owner) */
@@ -384,7 +386,7 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 @media (max-height: 500px) { .wx-rest { gap: 8px; } .wx-rest-hint { font-size: 13px; padding: 5px 14px; } .wx-rest-floor { min-height: 40px; } .wx-rest-go { min-height: 46px; } }
 /* The plan's room buttons stand out (2026-12-17, owner: "the buttons arnt noticable"): charcoal pills with a yellow dot. */
 .wx-label.is-go { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 15px 0 12px; font-size: 14px; font-weight: 800; color: #fff; background: #24343c; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28); }
-.wx-label.is-go::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); }
+.wx-label.is-go::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
 @media (hover: hover) { .wx-label.is-go:hover { background: var(--yellow); color: var(--ink-deep); } .wx-label.is-go:hover::before { background: var(--ink); } }
 .wx-label.is-go.is-hot { background: var(--yellow); color: var(--ink-deep); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
 .wx-label.is-go.is-hot::before { background: var(--ink); }
@@ -404,3 +406,8 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 .minimap-pulse { stroke: #24343c; }
 .minimap-label, html[lang="ar"] .minimap-label { background: #24343c; border: 0; border-radius: 999px; color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-weight: 700; letter-spacing: 0; text-transform: none; }
 @media (max-width: 760px) { .minimap, html.small .minimap { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); } }
+/* The moves switch in a room's top row (2026-12-17, owner) */
+.wx-moves .wx-switch { position: relative; display: inline-block; width: 34px; height: 20px; border-radius: 999px; background: rgba(255, 255, 255, 0.3); transition: background 0.2s ease; }
+.wx-moves .wx-switch b { position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: inset-inline-start 0.2s ease; }
+.wx-moves .wx-switch.is-on { background: #ffed9c; }
+.wx-moves .wx-switch.is-on b { inset-inline-start: 16px; background: #24343c; }
