@@ -1036,7 +1036,7 @@
   /* ---------- The opening in two halves for the new interface (owner's PDF, board 2): the descent plays to the street,
      where the camera rests on the front of the house (frame 395, the film's stillest moment) with no controls; the 360°
      tour button plays the rest (the rise to the orbit), which hands over to the orbit film as playOpening does. ---------- */
-  const FACADE_TIME = 395 / 60;
+  const FACADE_TIME = 390 / 60;
   const opening = { held: false, rising: false, done: false };
   let restOnFlight = false;
   /* Leaving the rest view for something that needs the orbit film (the floor films start from its frame): wait for it,
