@@ -907,7 +907,7 @@
     const near = nearestFlight(level);
     await Promise.all([planImage(f), near && loadFlight(near.item.in)]);
     if (near) {
-      await glideTo(near.by);
+      if (!REST) await glideTo(near.by);
       /* The lit floor off at once as the flight starts (no live glow drawn under the film). */
       glows.fill(0);
       glowTargets.fill(0);
@@ -1043,10 +1043,10 @@
      then swap the opening's last frame for the same frame of the orbit film. */
   const leaveRest = async () => {
     if (!restOnFlight) return;
-    if (window.SiteOrbitReady) await window.SiteOrbitReady;
+    if (!REST && window.SiteOrbitReady) await window.SiteOrbitReady;
     restOnFlight = false;
     const o = flights && flights.opening;
-    if (o) await holdAt(o.endTime);
+    if (o && !REST) await holdAt(o.endTime);
     hideFlight();
   };
   const placeOpening = () => placeFlight(orbitPlace());
@@ -2010,7 +2010,7 @@
     keepRest,
     /* Back at the house after a floor: the orbit film held on the rest view's frame (until the floor films are re-made
        to end there themselves). */
-    holdRest: () => { if (restOnFlight || !flights || !flights.opening) return Promise.resolve(); shownTime = flights.opening.endTime; return holdAt(flights.opening.endTime); },
+    holdRest: () => { if (REST) { shownTime = flights && flights.opening ? flights.opening.endTime : 0; return Promise.resolve(); } if (restOnFlight || !flights || !flights.opening) return Promise.resolve(); shownTime = flights.opening.endTime; return holdAt(flights.opening.endTime); },
     opening: {
       toFacade: openingToFacade,
       rise: openingRise,
@@ -2316,7 +2316,9 @@
         if (url) filmUrls.set(openingFile, url);
         await loadFlight(openingFile);
       }
-      startFilms();
+      /* No orbit turn (REST): the orbit films (162 MB) are never fetched; the rest view is a still under everything. */
+      if (REST) video.poster = window.SiteTouch && SiteTouch.small ? 'ui/rest-phone.jpg' : 'ui/rest.jpg';
+      else startFilms();
       const model = (window.Live3DReady || Promise.resolve(window.Live3D || null)).then((got) => {
         live = got;
         if (!live) return;
@@ -2366,7 +2368,7 @@
       window.SiteReady = true;
       window.dispatchEvent(new CustomEvent('site-ready'));
       plans.floors.forEach(planImage);
-      window.SiteOrbitReady = (async () => {
+      window.SiteOrbitReady = REST ? Promise.resolve(true) : (async () => {
         const [forwardUrl, dragUrl] = await films;
         video.src = forwardUrl;
         if (dragUrl) dragVideo.src = dragUrl;
