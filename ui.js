@@ -755,6 +755,7 @@
     caption(t('rising'), { kind: 'rise' });
     planCtx = { reason: 'guide', level, touched: false, back: null };
     userPlan = true;
+    renderFoot();
     const box = relayout(true);
     pv = makeView(level, box);
     pv.mix = 0;
@@ -1249,11 +1250,12 @@
   /* The card's own wheel zoom is off: wheel and pinch step in and out like everywhere else (owner 12-17); the + and -
      buttons and two fingers on a touch screen still zoom. */
   $.hit.addEventListener('wheel', (event) => {
-    if (true) return;
+    /* a trackpad pinch (ctrl + wheel) zooms the plan, strongly: its steps are small (owner 12-17: "pinch doesnt work ... the floor plan") */
+    if (!pv || screen !== 'plan' || !event.ctrlKey) return;
     event.preventDefault();
     tweenId += 1;
     const [x, y] = stagePoint(event);
-    zoomAt(pv, Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0016)), x, y);
+    zoomAt(pv, Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.3 : 0.025)), x, y);
     touchedPlan();
     applyPlan();
   }, { passive: false });
@@ -1418,6 +1420,7 @@
     planCtx = { reason: 'where', level: lv, touched: false, back };
     userPlan = true;
     focusStop = null;
+    renderFoot();
     setScreen('plan');
     pv = makeView(lv, relayout(true));
     const s = lv === back.level ? stopUV(back.stop) : null;
@@ -1784,6 +1787,9 @@
       const lv = h.planLevel != null ? h.planLevel : 0;
       planCtx = { reason: 'free', level: lv, touched: true, back: null };
       freeFrom = false;
+      /* the buttons below are written first, so the card's size is final before the plan eases into it (owner 12-17:
+         "starts somewhere then clips to normal place") */
+      renderFoot();
       const box = relayout(true);
       pv = makeView(lv, box);
       pv.mix = 0;
@@ -1861,6 +1867,7 @@
   let wheelSum = 0;
   let wheelUntil = 0;
   let pinchSum = 0;
+  let gestureZoom = 1;
   const wheelStep = (into) => {
     const h = H();
     if (!h) return;
@@ -1891,10 +1898,13 @@
     const gap = now - lastWheel;
     lastWheel = now;
     const dy = event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+    if (gap > 250) gestureZoom = pv && screen === 'plan' ? pv.zoom : 1;
     if (acting || now < wheelUntil) { if (gap > 250) wheelUntil = 0; else { wheelSum = 0; pinchSum = 0; return; } }
     if (event.ctrlKey) {
       /* a trackpad pinch is small in wheel terms (a gentle pinch is under 10), so a little is enough (owner 12-17: "pinch
          doesnt work" in a room and on the plan) */
+      /* on the plan the pinch zooms it (the card's wheel handler); pinched closed at the smallest, it steps back out */
+      if (screen === 'plan' && pv && event.target.closest && event.target.closest('.wx-hit') && (dy < 0 || gestureZoom > 1.01)) { pinchSum = 0; return; }
       pinchSum += dy;
       if (Math.abs(pinchSum) < 4) return;
       const into = pinchSum < 0;
