@@ -250,13 +250,15 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 /* ---------- Screens ---------- */
 .wx:not([data-screen="loading"]) .wx-load { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
 .wx[data-screen="loading"] > :not(.wx-load), .wx[data-screen="descent"] > :not(.wx-load):not(.wx-fader) { opacity: 0; visibility: hidden; pointer-events: none; }
-.wx:not([data-screen="facade"]):not([data-screen="orbit"]):not([data-screen="preview"]) .wx-top .wx-brand { opacity: 0; visibility: hidden; }
+.wx:not([data-screen="facade"]):not([data-screen="orbit"]):not([data-screen="preview"]):not([data-screen="rest"]) .wx-top .wx-brand { opacity: 0; visibility: hidden; }
 .wx[data-screen="room"] .wx-top, .wx[data-screen="plan"] .wx-top, .wx[data-screen="rise"] .wx-top { opacity: 0; visibility: hidden; pointer-events: none; }
 .wx:not([data-screen="room"]) .wx-roomtop { opacity: 0; visibility: hidden; pointer-events: none; }
 .wx:not([data-screen="rise"]) .wx-rise-title { opacity: 0; visibility: hidden; transform: translateY(-6px); }
 .wx:not([data-screen="plan"]) .wx-plan { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.35s ease, visibility 0s linear 0.35s; }
 .wx[data-screen="plan"] .wx-bottom { opacity: 0; visibility: hidden; pointer-events: none; }
-.wx:not([data-screen="facade"]) .wx-cta-360 { display: none; }
+.wx .wx-cta-360 { display: none; }
+.wx:not([data-screen="rest"]) .wx-rest { display: none; }
+.wx[data-screen="rest"] .wx-progress, .wx[data-screen="descent"] .wx-progress { display: none; }
 .wx:not([data-screen="preview"]) .wx-preview { display: none; }
 .wx:not([data-screen="orbit"]) .wx-bar-orbit { display: none; }
 .wx:not([data-screen="room"]) .wx-bar-room { display: none; }
@@ -345,3 +347,23 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 
 /* The 360 button while the orbit film is still arriving. */
 .wx-cta.is-wait { opacity: 0.85; cursor: progress; }
+
+/* ---------- Landing page (owner 12-17): photoreal views drifting and cross-fading, one fact each, the load line, Start. */
+.wx-load-shows { position: absolute; inset: 0; overflow: hidden; }
+.wx-load-shows i { position: absolute; inset: -4%; background: center / cover no-repeat; opacity: 0; transform: scale(1.02); transition: opacity 1.4s ease; }
+.wx-load-shows i.is-on { opacity: 1; animation: wx-drift 7s ease-out both; }
+@keyframes wx-drift { from { transform: scale(1.08) translateX(1.5%); } to { transform: scale(1.02) translateX(0); } }
+.wx-load-fact { margin: 10px 0 0; font-size: 20px; font-weight: 700; color: #fff; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45); text-align: center; min-height: 28px; }
+.wx-load-play { margin-top: 18px; pointer-events: auto; }
+.wx-load.is-ready .wx-load-track, .wx-load.is-ready > p[data-el="loadText"] { display: none; }
+.wx-load .wx-load-play[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .wx-load-shows i.is-on { animation: none; } }
+
+/* ---------- The rest view: what to do next (floors light on the house itself) ---------- */
+.wx-rest { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(94%, 520px); pointer-events: auto; }
+.wx-rest-hint { margin: 0; padding: 8px 18px; border-radius: 999px; background: var(--pill); font-size: 15px; text-align: center; }
+.wx-rest-floors { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.wx-rest-floor { min-height: 48px; padding: 0 20px; font-size: 16px; }
+@media (hover: hover) { .wx-rest-floor:hover { background: var(--yellow); color: var(--ink-deep); } }
+.wx-rest-go { width: min(100%, 360px); }
+@media (max-height: 500px) { .wx-rest { gap: 8px; } .wx-rest-hint { font-size: 13px; padding: 5px 14px; } .wx-rest-floor { min-height: 40px; } .wx-rest-go { min-height: 46px; } }

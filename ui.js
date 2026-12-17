@@ -44,6 +44,12 @@
   const TEXT = {
     brand: ['وريف', 'Wareef'],
     loading: ['جاري تجهيز الجولة', 'Getting the tour ready'],
+    startTour: ['ابدأ الجولة', 'Start the tour'],
+    guided: ['ابدأ الجولة المرشدة', 'Start the guided tour'],
+    restHint: ['مرّر على أي دور لتراه، واضغط لتدخله', 'Point at a floor to see it, click to go in'],
+    restHintTouch: ['اضغط على دور لتراه، واضغط مرة أخرى لتدخله', 'Tap a floor to see it, tap again to go in'],
+    freeNote: ['اختر غرفة لتدخلها، أو ابدأ جولة الدور', 'Pick a room to go in, or start the floor tour'],
+    landFacts: [['فيلا وريف A28 في الرياض', 'Wareef A28 villa, Riyadh'], ['٤ غرف نوم، بناء نحو ٣٦٤ م²', '4 bedrooms, about 364 m² built'], ['مجلس، صالة عائلة وسطح بإطلالة', 'Majlis, family living and a roof terrace']],
     mute: ['بدون صوت', 'Mute'],
     unmute: ['تشغيل الصوت', 'Turn sound on'],
     lang: ['English', 'العربية'],
@@ -169,10 +175,13 @@
   /* ---------- The pieces ---------- */
   root.innerHTML = `
     <div class="wx-load" data-el="load">
+      <div class="wx-load-shows" data-el="loadShows" aria-hidden="true"></div>
       <div class="wx-load-brand"><b data-t="brand"></b><span>A28</span></div>
       <button class="wx-pill wx-load-lang" type="button" data-el="lang0"></button>
       <div class="wx-load-track"><span class="wx-load-fill" data-el="loadFill"></span></div>
       <p data-el="loadText" role="status" aria-live="polite"></p>
+      <p class="wx-load-fact" data-el="loadFact"></p>
+      <button class="wx-cta wx-load-play" type="button" data-el="playBtn" data-t="startTour" hidden></button>
     </div>
     <div class="wx-fader" data-el="fader"></div>
     <header class="wx-top" data-el="top">
@@ -216,6 +225,11 @@
         </div>
       </div>
       <button class="wx-cta wx-cta-360" type="button" data-el="cta" data-t="tour360"></button>
+      <div class="wx-rest" data-el="rest">
+        <p class="wx-rest-hint" data-el="restHint"></p>
+        <div class="wx-rest-floors" data-el="restFloors"></div>
+        <button class="wx-main wx-rest-go" type="button" data-el="guidedBtn" data-t="guided"></button>
+      </div>
       <div class="wx-preview" data-el="preview">
         <p data-t="previewAuto"></p>
         <div class="wx-preview-track" aria-hidden="true"><i data-el="previewFill"></i></div>
@@ -408,8 +422,24 @@
     $.hintLine.classList.add('is-on');
   };
 
+  /* ---------- Landing page (owner 12-17: "the site starts at a landing page like before, this time with the new
+     style"): the photoreal views drift and cross-fade with one fact each while the opening film loads; the Start button
+     comes up once it is in. ---------- */
+  $.load.style.backgroundImage = 'none';
+  const SHOWS = ['landing/street.jpg', 'landing/dining.jpg', 'landing/roof.jpg'];
+  const showEls = SHOWS.map((src) => { const el = document.createElement('i'); el.style.backgroundImage = `url("${src}")`; $.loadShows.append(el); return el; });
+  let showAt = -1;
+  let showTimer = 0;
+  const nextShow = () => {
+    showAt = (showAt + 1) % showEls.length;
+    showEls.forEach((el, i) => el.classList.toggle('is-on', i === showAt));
+    const facts = TEXT.landFacts;
+    $.loadFact.textContent = facts[showAt % facts.length][ar() ? 0 : 1];
+    if (!reduce) showTimer = setTimeout(nextShow, 4800);
+  };
+  nextShow();
+  const stopShows = () => clearTimeout(showTimer);
   /* ---------- Loading ---------- */
-  $.load.style.backgroundImage = 'url("ui/opening-first.jpg")';
   const paintLoad = () => {
     const p = clamp(window.SiteLoadProgress || 0, 0, 1);
     $.loadFill.style.width = `${Math.round(p * 100)}%`;
@@ -472,27 +502,79 @@
 
   /* ---------- Start: loading, the descent, the front of the house ---------- */
   let started = false;
-  const begin = async () => {
+  /* Owner 12-17: landing page first; Start plays the landing film while the guide talks, it settles, then the lift
+     stops at the rest view, where the floors light under the pointer and the choices show. No orbit. */
+  const begin = () => {
     if (started) return;
     started = true;
     applyMute();
+    window.SiteLoadProgress = 1;
     paintLoad();
+    $.load.classList.add('is-ready');
+    $.playBtn.hidden = false;
+  };
+  let siteGo = false;
+  const startSite = async () => {
+    if (siteGo) return;
+    siteGo = true;
+    stopShows();
+    unlockAll();
+    applyMute();
     const h = H();
+    const g = G();
     const last = store.get('wareef-last');
     const fresh = last && last.stop && !last.ended && Date.now() - (last.at || 0) < 30 * 864e5 && ROOMS[last.stop];
     if (fresh || reduce) {
-      await h.opening.toFacade({ instant: true });
-      setScreen('facade');
-      afterFacade();
+      await h.opening.skip();
+      toRest();
       if (fresh) welcomeBack(last);
       return;
     }
     setScreen('descent');
+    const began = performance.now();
+    if (g) g.welcome();
     const ok = await h.opening.toFacade();
-    if (!ok) { await h.opening.skip(); setScreen('facade'); afterFacade(); return; }
+    if (!ok) { await h.opening.skip(); toRest(); return; }
     setScreen('facade');
     afterFacade();
+    /* Settled at the house while he gives the figures; the lift starts as he finishes them (01_opening.mp3, ~10.4 s). */
+    const hold = Math.max(1500, 10400 - (performance.now() - began));
+    await wait(hold);
+    if (screen !== 'facade') return;
+    await h.opening.rise();
+    toRest();
   };
+  $.playBtn.addEventListener('click', () => startSite());
+  const paintRest = () => {
+    $.restHint.textContent = t(touch ? 'restHintTouch' : 'restHint');
+    $.restFloors.innerHTML = '';
+    [0, 1, 2].forEach((level) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'wx-pill wx-rest-floor';
+      b.textContent = floorTitle(level);
+      b.addEventListener('click', () => goFloor(level));
+      $.restFloors.append(b);
+    });
+  };
+  const toRest = () => {
+    if (screen === 'rest') return;
+    paintRest();
+    const h = H();
+    if (h && h.holdRest) h.holdRest();
+    setScreen('rest');
+    setBar(true);
+    afterFacade();
+  };
+  /* A floor picked at the rest view: into its plan, free (the guided tour is offered there, not started). */
+  const goFloor = async (level) => {
+    const h = H();
+    if (!h || h.busy || h.mode !== 'building') return;
+    freeFrom = true;
+    await h.enterFloor(level);
+  };
+  let freeFrom = false;
+  $.guidedBtn.addEventListener('click', () => { unlockAll(); goGround(); });
   const afterFacade = () => {
     const h = H();
     /* The rest of the house (every film and picture, ~150 MB) only once the orbit film is in: started together they
@@ -1176,7 +1258,11 @@
     footAction = null;
     footAltAction = null;
     $.here.hidden = true;
-    if (planCtx.reason === 'guide' && level === planCtx.level) {
+    if (planCtx.reason === 'free' && level === planCtx.level) {
+      note = t('freeNote');
+      main = t('startFloor', level);
+      footAction = () => startFloor(level);
+    } else if (planCtx.reason === 'guide' && level === planCtx.level) {
       note = planCtx.touched ? t('planTouched') : t('planAuto');
       main = planCtx.touched ? t('planStart') : t('startFloor', level);
       footAction = () => startFloor(level);
@@ -1656,6 +1742,22 @@
     if (!h) return;
     const mode = h.mode;
     const inside = ['rise', 'plan', 'room'].includes(screen);
+    /* From the rest view into a floor (a floor clicked on the house, or a floor button): its plan, free. */
+    if (screen === 'rest' && mode === 'floor' && !rising) {
+      const lv = h.planLevel != null ? h.planLevel : 0;
+      planCtx = { reason: 'free', level: lv, touched: true, back: null };
+      freeFrom = false;
+      const box = relayout(true);
+      pv = makeView(lv, box);
+      pv.mix = 0;
+      applyPlan();
+      setScreen('plan');
+      tweenView({ mix: 1 }, reduce ? 0 : 950, easeInOut);
+      paintTabs();
+      renderFoot();
+    }
+    /* Back out to the house (wheel down, Esc, the floor menu): the rest view. */
+    if (inside && !rising && mode === 'building' && !h.busy) { closeAll(); toRest(); }
     if (inside && !rising) {
       if (mode === 'show' && screen !== 'room') enterRoomScreen();
       else if (mode === 'floor' && screen !== 'plan') { setScreen('plan'); }
@@ -1693,6 +1795,8 @@
     if (detailsOpen) { closeDetails(true); return true; }
     if (sheet) { closeSheet(); return true; }
     if (screen === 'plan' && planCtx.back) { returnBack(); return true; }
+    /* Out of a floor's plan to the house at the rest view. */
+    if (screen === 'plan' && !rising) { const h = H(); if (h && !h.busy && h.mode === 'floor') { const g = G(); if (g && g.running) g.stop(); h.exitFloor(); return true; } }
     return false;
   };
   window.addEventListener('keydown', (event) => {

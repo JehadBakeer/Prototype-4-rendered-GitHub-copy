@@ -37,6 +37,10 @@
      every control and leads the visit; this file only plays the films, the orbit and the plans for it. The old controls
      (floor tips, room cards, the Play button, wheel steps) stay off while NEW_UI is on. */
   const NEW_UI = true;
+  /* No orbit (owner 12-17: "remove the orbit and keep the landing then settling on top"): the opening's lift ends on the
+     rest view and stays there; floors light up under the pointer (a finger: first tap lights, second goes in) and a
+     click goes in. The orbit film is only still used, held on that same frame, for the floor films. */
+  const REST = true;
 
   const loadData = (name) => (fromFile && window.SITE_DATA ? Promise.resolve(window.SITE_DATA[name])
     : fetch(`${name}.json`, { cache: 'no-cache' }).then((r) => r.json()).catch(() => window.SITE_DATA && window.SITE_DATA[name]));
@@ -601,6 +605,7 @@
   view.addEventListener('pointermove', (event) => {
     if (mode !== 'building' || !orbit) return;
     if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
+    if (REST) { if (pointer && !busy && openingOver) setHover(floorAt(pointer.x, pointer.y)); return; }
     if (drag && event.pointerId === drag.id) {
       if (!drag.moved && Math.abs(event.clientX - drag.x) > 6) {
         drag.moved = true;
@@ -629,7 +634,7 @@
     drag = null;
     app.classList.remove('dragging');
     if (!press.moved && event && event.type === 'pointerup') {
-      if (NEW_UI) return;
+      if (NEW_UI && !(REST && openingOver)) return;
       const level = floorAt(event.clientX, event.clientY);
       /* A finger has no hover (2026-12-14, owner: "the highlight is not usable on phone"): the first tap on a floor
          lights it and shows its box, as pointing at it does with a mouse; a second tap on the lit floor goes in, and a
@@ -707,7 +712,9 @@
     preloadTimer = setTimeout(() => {
       if (busy || mode !== 'building' || hoverLevel !== level) return;
       const near = nearestFlight(level);
-      if (near && flightVideo.dataset.src !== near.item.in) loadFlight(near.item.in);
+      /* At the rest view the flight player IS the picture on screen (the opening's last frame): only fetch. */
+      if (near && restOnFlight) keepFilms([near.item.in]);
+      else if (near && flightVideo.dataset.src !== near.item.in) loadFlight(near.item.in);
     }, 350);
   }
   /* Placed by a transform on the graphics card (no layout each frame). */
@@ -884,6 +891,7 @@
     const f = plans.floors.find((item) => item.level === level);
     if (!f) return;
     busy = true;
+    await leaveRest();
     syncOrbitButton();
     setHover(null);
     drag = null;
@@ -1022,6 +1030,17 @@
      tour button plays the rest (the rise to the orbit), which hands over to the orbit film as playOpening does. ---------- */
   const FACADE_TIME = 395 / 60;
   const opening = { held: false, rising: false, done: false };
+  let restOnFlight = false;
+  /* Leaving the rest view for something that needs the orbit film (the floor films start from its frame): wait for it,
+     then swap the opening's last frame for the same frame of the orbit film. */
+  const leaveRest = async () => {
+    if (!restOnFlight) return;
+    if (window.SiteOrbitReady) await window.SiteOrbitReady;
+    restOnFlight = false;
+    const o = flights && flights.opening;
+    if (o) await holdAt(o.endTime);
+    hideFlight();
+  };
   const placeOpening = () => placeFlight(orbitPlace());
   const seekFlight = (t) => new Promise((done) => {
     if (Math.abs(flightVideo.currentTime - t) < 0.01) { done(); return; }
@@ -1072,7 +1091,7 @@
   }
   /* The rise from the street to the orbit's view; the orbit film takes over on the frame it ends on. */
   async function openingRise() {
-    if (window.SiteOrbitReady) await window.SiteOrbitReady;
+    if (!REST && window.SiteOrbitReady) await window.SiteOrbitReady;
     const o = flights && flights.opening;
     if (!o || !opening.held) return false;
     opening.held = false;
@@ -1088,12 +1107,12 @@
       flightVideo.onended = () => { flightVideo.onended = null; done(); };
       flightVideo.play().catch(() => done());
     });
-    await holding;
+    if (!REST) await holding;
     opening.rising = false;
     opening.done = true;
     speed = 0;
     await frame();
-    hideFlight();
+    if (REST) { restOnFlight = true; shownTime = o.endTime; } else hideFlight();
     resumeAt = 0;
     busy = false;
     openingOver = true;
@@ -1102,13 +1121,27 @@
   }
   /* Straight to the orbit's view (a returning visitor going on from where they were). */
   async function openingSkip() {
-    if (window.SiteOrbitReady) await window.SiteOrbitReady;
+    if (!REST && window.SiteOrbitReady) await window.SiteOrbitReady;
     const o = flights && flights.opening;
     opening.held = false;
     opening.rising = false;
     opening.done = true;
-    if (o) await holdAt(o.endTime);
-    hideFlight();
+    if (REST && o) {
+      /* The rest view is the opening film's last frame. */
+      busy = true;
+      if (await loadFlight(o.file)) {
+        flightVideo.pause();
+        await seekFlight(Math.max(0, o.frames / 60 - 0.5 / 60));
+        placeOpening();
+        flightBox.hidden = false;
+        flightBox.style.opacity = '1';
+      }
+      restOnFlight = true;
+      shownTime = o.endTime;
+    } else {
+      if (o) await holdAt(o.endTime);
+      hideFlight();
+    }
     busy = false;
     openingOver = true;
     syncOrbitButton();
@@ -1967,6 +2000,9 @@
     closeStill,
     unlockFilms,
     keepRest,
+    /* Back at the house after a floor: the orbit film held on the rest view's frame (until the floor films are re-made
+       to end there themselves). */
+    holdRest: () => { if (restOnFlight || !flights || !flights.opening) return Promise.resolve(); shownTime = flights.opening.endTime; return holdAt(flights.opening.endTime); },
     opening: {
       toFacade: openingToFacade,
       rise: openingRise,
@@ -2093,7 +2129,7 @@
     sizeView();
     placeVideo();
     if (mode === 'building') { drawGlow(); placeTip(); } else { drawPlan(); if (mode === 'floor' && liveOk && !NEW_UI) { live.showPlan(planFloor.level, planPlace()); mistWanted = true; } else if (NEW_UI) showMist(); }
-    if (opening.held || opening.rising) placeOpening();
+    if (opening.held || opening.rising || restOnFlight) placeOpening();
   };
   window.addEventListener('resize', onResize);
   /* Phones (2026-12-15, owner's iPhone screenshots: the orbit film filled only the bottom-left of the screen while the
@@ -2259,17 +2295,23 @@
         orbit.video = 'orbit-phone.mp4';
         if (flights) flights = JSON.parse(JSON.stringify(flights).replace(/"flights\/(?!phone\/)/g, '"flights/phone/'));
       }
-      const films = Promise.all([
+      /* The orbit films wait for the opening film (owner's laptop at 40 Mbps: sharing the line, the opening came in at a
+         tenth of its speed); with no orbit turn they are only needed for the floor films. */
+      let filmsGo;
+      const filmsGate = new Promise((go) => { filmsGo = go; });
+      const films = filmsGate.then(() => Promise.all([
         fetchWhole(orbit.video, tell('forward')).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward')).catch(() => 'orbit-drag.mp4') : orbit.video)),
         dragSrc ? fetchWhole(dragSrc, tell('drag')).catch(() => null) : null,
-        live ? live.load(tell('model')).then(() => { liveOk = live.ok(); }).catch(() => { liveOk = false; }) : null,
-      ]);
+      ]));
+      /* The floors' outlines (live3d) ready on their own, for the floor lights at the rest view; not tied to the orbit film. */
+      window.SiteLiveReady = live ? live.load(() => {}).then(async () => { liveOk = live.ok(); if (liveOk) await live.prepare(); }).catch(() => { liveOk = false; }) : Promise.resolve();
       const openingFile = flights && flights.opening && flights.opening.file;
       if (openingFile) {
         const url = await fetchWhole(openingFile, tellOpening).catch(() => null);
         if (url) filmUrls.set(openingFile, url);
         await loadFlight(openingFile);
       }
+      filmsGo();
       /* The floor tip laid out once with each floor's words, unseen: its first layout (the fonts' letters) took a second on
          this laptop, stopping the film the first time a floor was pointed at. */
       tip.style.visibility = 'hidden';
@@ -2303,6 +2345,7 @@
         Object.assign(el.style, { opacity: '', pointerEvents: '' });
       }
       setMode('building');
+      requestAnimationFrame(loop);
       /* The new interface leads from here (ui.js): it plays the descent, the 360° tour and the rest through
          window.SiteGuideHooks. The old loading screen and its Play button are gone. */
       $('loading').hidden = true;
@@ -2315,7 +2358,7 @@
         if (dragUrl) dragVideo.src = dragUrl;
         await Promise.all([filmReady(video), dragUrl ? filmReady(dragVideo) : null]);
         dragReady = !!dragUrl && dragVideo.readyState >= 2;
-        if (liveOk) await live.prepare();
+        await window.SiteLiveReady;
         scrubRange.max = String(Math.round(duration() * orbit.fps) - 1);
         await holdAt(flights && flights.opening ? flights.opening.endTime : 0);
         shownTime = video.currentTime;
@@ -2323,7 +2366,6 @@
         resumeAt = 0;
         video.requestVideoFrameCallback(onFrame(video));
         if (dragReady) dragVideo.requestVideoFrameCallback(onFrame(dragVideo));
-        requestAnimationFrame(loop);
         window.SiteOrbitProgress = 1;
         window.dispatchEvent(new CustomEvent('site-orbit-load', { detail: 1 }));
         return true;
