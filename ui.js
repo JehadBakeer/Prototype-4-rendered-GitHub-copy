@@ -534,8 +534,12 @@
     applyMute();
     const h = H();
     const g = G();
-    const last = store.get('wareef-last');
-    const fresh = last && last.stop && !last.ended && Date.now() - (last.at || 0) < 30 * 864e5 && ROOMS[last.stop];
+    /* No "continue where you left off" (2026-12-17, owner: "remove the memory feature ... keep it on the side"): switched
+       off, not deleted: every visit starts fresh. To bring it back, restore the two lines below (git 2017fb4) and the two
+       "const saved = null" lines (savedPos[level]). */
+    store.drop('wareef-last');
+    const last = null;
+    const fresh = false;
     if (fresh || reduce) {
       await h.opening.skip();
       toRest();
@@ -990,7 +994,7 @@
     if (focusStop && h.levelOfStop(focusStop) === level) ringKey = focusStop;
     else if (planCtx.back && planCtx.back.level === level && planCtx.reason === 'where') dotKey = planCtx.back.stop;
     else {
-      const saved = savedPos[level];
+      const saved = null; /* no remembered place (owner 12-17) */
       const g = G();
       const first = g ? g.PARTS[g.firstOfFloor(level, { skipPlan: true })] : null;
       ringKey = saved ? saved.stop : first && first.stop;
@@ -1290,7 +1294,7 @@
     } else {
       sheetStyle = true;
       title = floorTitle(level);
-      const saved = savedPos[level];
+      const saved = null; /* no "continue from" (owner 12-17: "remove the memory feature") */
       note = saved ? t('lastHere', roomName(saved.stop)) : t('startFrom', level);
       main = saved ? t('continueFrom', roomName(saved.stop)) : t('startFloor', level);
       footAction = saved ? () => continueFloor(level) : () => startFloor(level);
