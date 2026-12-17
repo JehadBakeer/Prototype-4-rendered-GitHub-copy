@@ -165,7 +165,7 @@
       return voices.get(file);
     }
     if (!voices.has(file)) {
-      const a = new Audio(VOICE + file);
+      const a = new Audio(); /* its source is the whole downloaded copy, set by fetchWhole/ready below */
       a.preload = 'auto';
       voices.set(file, a);
     }
@@ -173,13 +173,49 @@
   };
   /* The welcome and the orbit's question load first; the rest only once they are in (2026-12-15, owner on a slow phone:
      the question arrived late, after the choice was already on screen). */
+  /* Every recording is downloaded WHOLE, one after another, before it is played (2026-12-18, owner: "a lot of the time
+     the voice is broken, make sure it always loads then it moves on"): a line streamed while it played stuttered or
+     stalled on a slow connection. say() waits for its file; the guide holds there and goes on once the line is in. */
+  const whole = new Map();
+  const fetchWhole = (file) => {
+    if (!whole.has(file)) {
+      whole.set(file, (async () => {
+        for (let tryNo = 0; tryNo < 4; tryNo += 1) {
+          try {
+            const r = await fetch(VOICE + file);
+            if (r.ok) {
+              const url = URL.createObjectURL(await r.blob());
+              const a = voices.get(file);
+              if (a && !(a instanceof FakeVoice) && a.paused) a.src = url;
+              return url;
+            }
+          } catch (error) { /* try again */ }
+          await new Promise((done) => setTimeout(done, 1500 * (tryNo + 1)));
+        }
+        return null;
+      })());
+    }
+    return whole.get(file);
+  };
   let preloading = false;
   const preloadVoices = () => {
     if (preloading) return;
     preloading = true;
-    const first = ['01_opening.mp3', '02_orbit.mp3'].map(voiceOf);
-    const rest = () => ['03_ground_floor_intro.mp3', '13_kitchen_transition.mp3', ...PARTS.map((p) => p.file)].forEach(voiceOf);
-    Promise.all(first.map((a) => loaded(a))).then(rest, rest);
+    const order = ['01_opening.mp3', '02_orbit.mp3', '03_ground_floor_intro.mp3', ...PARTS.map((p) => p.file), '13_kitchen_transition.mp3'];
+    /* The first two lines at once; the rest only once the site is up, and never while a film is playing, so the voices
+       never take the connection from a film on screen (owner 12-18: "the voice started but the animation froze"). */
+    const quiet = async () => {
+      while (!window.SiteReady) await new Promise((done) => setTimeout(done, 400));
+      for (;;) { const h = H(); if (!(h && h.busy)) return; await new Promise((done) => setTimeout(done, 400)); }
+    };
+    (async () => { let n = 0; for (const file of [...new Set(order)]) { if (n++ >= 2) await quiet(); voiceOf(file); await fetchWhole(file); } })();
+  };
+  /* Waits until a line's file is fully downloaded (a minute at most) and its player points at that copy. */
+  const ready = async (file) => {
+    if (missing.has(file)) return;
+    const url = await Promise.race([fetchWhole(file), new Promise((done) => setTimeout(() => done(null), 60000))]);
+    const a = voiceOf(file);
+    if (!(a instanceof FakeVoice) && a.src !== (url || VOICE + file)) a.src = url || VOICE + file;
   };
   /* Phones (2026-12-14, owner: "the voice repeats itself"): a phone ignores a jump to a time in a recording that has not
      loaded yet, so it started again from its beginning and the guide said his earlier lines again. say() below waits for
@@ -255,6 +291,8 @@
   };
   /* Plays a recording from one time to another (null = to its end), pausing with the guide. */
   const say = async (token, file, from = 0, to = null) => {
+    await ready(file);
+    alive(token);
     const a = voiceFor(file);
     speaking = a;
     await loaded(a);
