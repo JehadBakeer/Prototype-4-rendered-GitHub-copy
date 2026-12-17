@@ -259,6 +259,7 @@
   /* ---------- Language, sound, full screen ---------- */
   const paint = () => {
     root.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
+    try { paintOrbitWait(); } catch (error) { /* not set up yet */ }
     $.lang.textContent = t('lang');
     $.lang.lang = ar() ? 'en' : 'ar';
     $.lang0.textContent = t('lang');
@@ -507,9 +508,32 @@
     try { if (h && h.unlockFilms) h.unlockFilms(); } catch (error) { /* films play anyway */ }
   };
   $.cta.addEventListener('click', () => start360());
+  /* The orbit film keeps loading behind the front of the house (app.js, SiteOrbitReady); pressed before it is here, the
+     button shows how far it has come and the tour starts by itself once it is ready. */
+  let orbitHere = false;
+  const paintOrbitWait = () => {
+    if (orbitHere || !$.cta.classList.contains('is-wait')) return;
+    const p = Math.round(clamp(window.SiteOrbitProgress || 0, 0, 0.99) * 100);
+    $.cta.textContent = ar() ? `${t('loading')} ${num(p)}٪` : `${t('loading')} ${p}%`;
+  };
+  window.addEventListener('site-orbit-load', paintOrbitWait);
+  const orbitWait = async () => {
+    if (orbitHere || !window.SiteOrbitReady) { orbitHere = true; return; }
+    if (window.SiteOrbitProgress >= 1) { orbitHere = true; return; }
+    $.cta.classList.add('is-wait');
+    $.cta.setAttribute('aria-busy', 'true');
+    paintOrbitWait();
+    await window.SiteOrbitReady.catch(() => {});
+    orbitHere = true;
+    $.cta.classList.remove('is-wait');
+    $.cta.removeAttribute('aria-busy');
+    $.cta.textContent = t('tour360');
+  };
+  let ctaWaiting = false;
   const start360 = async () => {
-    if (screen !== 'facade') return;
+    if (screen !== 'facade' || ctaWaiting) return;
     unlockAll();
+    if (!orbitHere) { ctaWaiting = true; await orbitWait(); ctaWaiting = false; if (screen !== 'facade') return; }
     applyMute();
     setScreen('orbit');
     setBar(true);

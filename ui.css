@@ -332,3 +332,6 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 @media (prefers-reduced-motion: reduce) {
   .wx *, .wx *::before, .wx *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* The 360 button while the orbit film is still arriving. */
+.wx-cta.is-wait { opacity: 0.85; cursor: progress; }

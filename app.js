@@ -1068,6 +1068,7 @@
   }
   /* The rise from the street to the orbit's view; the orbit film takes over on the frame it ends on. */
   async function openingRise() {
+    if (window.SiteOrbitReady) await window.SiteOrbitReady;
     const o = flights && flights.opening;
     if (!o || !opening.held) return false;
     opening.held = false;
@@ -1097,6 +1098,7 @@
   }
   /* Straight to the orbit's view (a returning visitor going on from where they were). */
   async function openingSkip() {
+    if (window.SiteOrbitReady) await window.SiteOrbitReady;
     const o = flights && flights.opening;
     opening.held = false;
     opening.rising = false;
@@ -2192,14 +2194,20 @@
       setPlanFill(null, 0);
       sizeView();
       placeVideo();
-      const fill = $('load-fill');
+      /* Loading (2026-12-17, owner: "takes way too long to load"): the first screen waited for both whole orbit films
+         (162 MB on a computer). Now only the opening film (8 MB; 1.5 MB on a phone) is waited for; the orbit films keep
+         loading behind the descent and the front of the house, and the 360° tour waits for them (window.SiteOrbitReady). */
       const parts = { forward: [0, 0], drag: [0, 0], model: [0, 0] };
       const tell = (key) => (got, total) => {
         parts[key] = [got, total];
         const all = Object.values(parts);
         const total2 = all.reduce((s, [, t]) => s + t, 0);
-        if (total2) fill.style.transform = `scaleX(${Math.min(1, all.reduce((s, [g]) => s + g, 0) / total2)})`;
-        if (total2) { window.SiteLoadProgress = Math.min(1, all.reduce((s, [g]) => s + g, 0) / total2); window.dispatchEvent(new CustomEvent('site-load', { detail: window.SiteLoadProgress })); }
+        if (total2) { window.SiteOrbitProgress = Math.min(1, all.reduce((s, [g]) => s + g, 0) / total2); window.dispatchEvent(new CustomEvent('site-orbit-load', { detail: window.SiteOrbitProgress })); }
+      };
+      const tellOpening = (got, total) => {
+        if (!total) return;
+        window.SiteLoadProgress = Math.min(1, got / total);
+        window.dispatchEvent(new CustomEvent('site-load', { detail: window.SiteLoadProgress }));
       };
       let dragSrc = orbit.drag || 'orbit-drag.mp4';
       /* A phone (2026-12-13, touch.js): its screen is about as wide as the 854 x 480 drag copy, so that copy is its one orbit
@@ -2212,18 +2220,17 @@
         orbit.video = 'orbit-phone.mp4';
         if (flights) flights = JSON.parse(JSON.stringify(flights).replace(/"flights\/(?!phone\/)/g, '"flights/phone/'));
       }
-      const [forwardUrl, dragUrl] = await Promise.all([
+      const films = Promise.all([
         fetchWhole(orbit.video, tell('forward')).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward')).catch(() => 'orbit-drag.mp4') : orbit.video)),
         dragSrc ? fetchWhole(dragSrc, tell('drag')).catch(() => null) : null,
         live ? live.load(tell('model')).then(() => { liveOk = live.ok(); }).catch(() => { liveOk = false; }) : null,
       ]);
-      video.src = forwardUrl;
-      if (dragUrl) dragVideo.src = dragUrl;
-      await Promise.all([filmReady(video), dragUrl ? filmReady(dragVideo) : null]);
-      dragReady = !!dragUrl && dragVideo.readyState >= 2;
-      /* The floors' outlines and lit shapes, the rooms' mist, and the GPU's programs for them, all made while the loading
-         screen is still up: made later, each would stop the turning film for up to a second. */
-      if (liveOk) await live.prepare();
+      const openingFile = flights && flights.opening && flights.opening.file;
+      if (openingFile) {
+        const url = await fetchWhole(openingFile, tellOpening).catch(() => null);
+        if (url) filmUrls.set(openingFile, url);
+        await loadFlight(openingFile);
+      }
       /* The floor tip laid out once with each floor's words, unseen: its first layout (the fonts' letters) took a second on
          this laptop, stopping the film the first time a floor was pointed at. */
       tip.style.visibility = 'hidden';
@@ -2256,21 +2263,32 @@
         el.hidden = true;
         Object.assign(el.style, { opacity: '', pointerEvents: '' });
       }
-      scrubRange.max = String(Math.round(duration() * orbit.fps) - 1);
       setMode('building');
-      show(video);
-      shownTime = video.currentTime;
-      speed = 0;
-      resumeAt = 0;
-      video.requestVideoFrameCallback(onFrame(video));
-      if (dragReady) dragVideo.requestVideoFrameCallback(onFrame(dragVideo));
-      requestAnimationFrame(loop);
       /* The new interface leads from here (ui.js): it plays the descent, the 360° tour and the rest through
          window.SiteGuideHooks. The old loading screen and its Play button are gone. */
       $('loading').hidden = true;
       window.SiteReady = true;
       window.dispatchEvent(new CustomEvent('site-ready'));
       plans.floors.forEach(planImage);
+      window.SiteOrbitReady = (async () => {
+        const [forwardUrl, dragUrl] = await films;
+        video.src = forwardUrl;
+        if (dragUrl) dragVideo.src = dragUrl;
+        await Promise.all([filmReady(video), dragUrl ? filmReady(dragVideo) : null]);
+        dragReady = !!dragUrl && dragVideo.readyState >= 2;
+        if (liveOk) await live.prepare();
+        scrubRange.max = String(Math.round(duration() * orbit.fps) - 1);
+        await holdAt(flights && flights.opening ? flights.opening.endTime : 0);
+        shownTime = video.currentTime;
+        speed = 0;
+        resumeAt = 0;
+        video.requestVideoFrameCallback(onFrame(video));
+        if (dragReady) dragVideo.requestVideoFrameCallback(onFrame(dragVideo));
+        requestAnimationFrame(loop);
+        window.SiteOrbitProgress = 1;
+        window.dispatchEvent(new CustomEvent('site-orbit-load', { detail: 1 }));
+        return true;
+      })();
     } catch (error) {
       $('loading').querySelector('p').textContent = `Could not start: ${error.message}`;
     }
