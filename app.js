@@ -365,7 +365,7 @@
   ['pointerup', 'pointercancel', 'lostpointercapture', 'change'].forEach((type) => scrubRange.addEventListener(type, scrubEnd));
 
   /* ---------- The floor pointed at: its glow, its tip and the leader line (tour.js setHoverFloor), drawn live ---------- */
-  const live = window.Live3D || null;
+  let live = window.Live3D || null; /* set once live3d.js is in (window.Live3DReady, loaded after the first screen) */
   let liveOk = false;
   let hoverLevel = null;
   const detailsOf = (level) => SITE.floors[level] || {};
@@ -2264,7 +2264,6 @@
     try {
       [orbit, plans, photos, tour, flights] = await Promise.all([loadData('orbit'), loadData('plans'), loadData('photos'), W.ready, loadData('flights')]);
       photos = photos || {};
-      if (live) { view.after(live.bandCanvas); view.after(live.canvas); }
       frameBox.after(planFill);
       setPlanFill(null, 0);
       sizeView();
@@ -2295,23 +2294,30 @@
         orbit.video = 'orbit-phone.mp4';
         if (flights) flights = JSON.parse(JSON.stringify(flights).replace(/"flights\/(?!phone\/)/g, '"flights/phone/'));
       }
-      /* The orbit films wait for the opening film (owner's laptop at 40 Mbps: sharing the line, the opening came in at a
-         tenth of its speed); with no orbit turn they are only needed for the floor films. */
-      let filmsGo;
-      const filmsGate = new Promise((go) => { filmsGo = go; });
-      const films = filmsGate.then(() => Promise.all([
+      let startFilms;
+      const filmsGo = new Promise((go) => { startFilms = go; });
+      const films = filmsGo.then(() => Promise.all([
         fetchWhole(orbit.video, tell('forward')).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward')).catch(() => 'orbit-drag.mp4') : orbit.video)),
         dragSrc ? fetchWhole(dragSrc, tell('drag')).catch(() => null) : null,
       ]));
-      /* The floors' outlines (live3d) ready on their own, for the floor lights at the rest view; not tied to the orbit film. */
-      window.SiteLiveReady = live ? live.load(() => {}).then(async () => { liveOk = live.ok(); if (liveOk) await live.prepare(); }).catch(() => { liveOk = false; }) : Promise.resolve();
+      /* The opening film first, alone on the connection (owner 12-17: "there should be no change to how fast the site
+         loads"): the orbit films and the 3D model only start once it is in. */
       const openingFile = flights && flights.opening && flights.opening.file;
       if (openingFile) {
         const url = await fetchWhole(openingFile, tellOpening).catch(() => null);
         if (url) filmUrls.set(openingFile, url);
         await loadFlight(openingFile);
       }
-      filmsGo();
+      startFilms();
+      const model = (window.Live3DReady || Promise.resolve(window.Live3D || null)).then((got) => {
+        live = got;
+        if (!live) return;
+        view.after(live.bandCanvas);
+        view.after(live.canvas);
+        return live.load(tell('model')).then(() => { liveOk = live.ok(); }).catch(() => { liveOk = false; });
+      }).catch(() => { liveOk = false; });
+      /* The floors' outlines ready on their own, for the floor lights at the rest view (not tied to the orbit film). */
+      window.SiteLiveReady = model.then(async () => { if (liveOk) await live.prepare(); }).catch(() => { liveOk = false; });
       /* The floor tip laid out once with each floor's words, unseen: its first layout (the fonts' letters) took a second on
          this laptop, stopping the film the first time a floor was pointed at. */
       tip.style.visibility = 'hidden';
