@@ -1030,7 +1030,8 @@
   let labelsLevel = -1;
   let labelItems = [];
   let labelsWidth = 0;
-  const NOT_LABELLED = ['Guard Room', 'Guard Bath', 'Parking Court'];
+  /* the front court is the 'outside' stop: named and reachable from the ground floor plan (owner 12-17) */
+  const NOT_LABELLED = ['Guard Room', 'Guard Bath'];
   const buildLabels = (level) => {
     labelsLevel = level;
     labelItems.forEach((i) => { i.w = 0; });
@@ -1059,7 +1060,7 @@
     /* Names never sit on each other: rooms the tour stops in are placed first, and a name that would cover one
        already placed moves a little up or down, or is left out if there is no room for it. */
     /* The dot, the start ring with its label and the "you are here" pill keep their place too. */
-    const placed = [$.markLabel, $.here, $.ring, $.dot].filter((el) => el && !el.hidden && el.getClientRects().length).map((el) => {
+    const placed = [$.markLabel, $.here, $.ring, $.dot, $.foot.classList.contains('is-sheet') ? $.foot : $.footMain, $.tabs].filter((el) => el && !el.hidden && el.getClientRects().length).map((el) => {
       const r = el.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
     }).filter((r) => r.w > 0);

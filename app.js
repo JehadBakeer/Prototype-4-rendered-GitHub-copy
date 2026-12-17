@@ -1336,7 +1336,7 @@
     pickedRoom = null;
     const spaces = spacesOf(f.level);
     /* The live plan has no dot or shape for the guard's rooms or the parking court (checked side by side, 2026-12-04). */
-    const NOT_ON_LIVE_PLAN = ['Guard Room', 'Guard Bath', 'Parking Court'];
+    const NOT_ON_LIVE_PLAN = NEW_UI ? ['Guard Room', 'Guard Bath'] : ['Guard Room', 'Guard Bath', 'Parking Court'];
     planRooms = f.rooms.filter((room) => !NOT_ON_LIVE_PLAN.includes(room.name)).map((room) => {
       const shape = document.createElementNS(SVG, 'polygon');
       const space = spaces.find((s) => s.name === room.name) || {};
