@@ -660,16 +660,20 @@
     }
     flightVideo.playbackRate = rate;
     const fps = flights.fps || 60;
-    const from = fromAt || (toPlan ? orbitPlace() : planPlace());
-    const to = toAt || (toPlan ? planPlace() : orbitPlace());
-    placeFlight(from);
+    /* Where it starts and ends worked out again on every frame (2026-12-17, owner: "the drop now is cropped again"): on a
+       phone the screen's size changes as the browser's bars come and go, and a place taken once at the start left the
+       film cropped. A place may be given as a function for that. */
+    const placeOf = (given, own) => (typeof given === 'function' ? given() : given || own());
+    const from = () => placeOf(fromAt, toPlan ? orbitPlace : planPlace);
+    const to = () => placeOf(toAt, toPlan ? planPlace : orbitPlace);
+    placeFlight(from());
     flightBox.style.opacity = '0';
     flightBox.hidden = false;
     let first = true;
     const onVideoFrame = (now, meta) => {
       if (token !== flightToken) return;
       const t = smoother(clamp((meta.mediaTime * fps) / moveFrames, 0, 1));
-      placeFlight(mix(from, to, t));
+      placeFlight(mix(from(), to(), t));
       if (fill) setPlanFill(null, toPlan ? clamp((t - 0.6) / 0.4, 0, 1) : clamp(1 - t / 0.4, 0, 1));
       if (first) {
         first = false;
@@ -917,8 +921,7 @@
     const holding = holdAt(o.endTime);
     const skip = $('flight-skip');
     let skipped = false;
-    const whole = orbitPlace();
-    const played = playFlight(o.file, { from: whole, to: whole, fill: false, onFirst: () => { onFirst(); skip.textContent = 'Skip to the house'; skip.hidden = false; window.dispatchEvent(new CustomEvent('site-opening')); } });
+    const played = playFlight(o.file, { from: orbitPlace, to: orbitPlace, fill: false, onFirst: () => { onFirst(); skip.textContent = 'Skip to the house'; skip.hidden = false; window.dispatchEvent(new CustomEvent('site-opening')); } });
     const skipping = new Promise((done) => { skip.onclick = () => { skipped = true; done(true); }; });
     const ok = await Promise.race([played, skipping]);
     skip.hidden = true;

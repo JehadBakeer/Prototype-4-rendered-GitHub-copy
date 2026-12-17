@@ -888,6 +888,9 @@
       motion = null;
       await arrive(link.to, link.end);
       await frame();
+      /* Phones and tablets (2026-12-17, owner: "when it ends the screen shows the old panorama for a moment"): their
+         graphics put the new stop's picture on screen a few frames after it is drawn, so the film stays over it longer. */
+      if (TOUCH) { await frame(); await frame(); await frame(); }
       video.classList.remove('on');
       video.pause();
     } catch (error) {
