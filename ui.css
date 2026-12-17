@@ -411,3 +411,9 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 .wx-moves .wx-switch b { position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: inset-inline-start 0.2s ease; }
 .wx-moves .wx-switch.is-on { background: #ffed9c; }
 .wx-moves .wx-switch.is-on b { inset-inline-start: 16px; background: #24343c; }
+/* The plan's way back outside, top corner (2026-12-17, owner) */
+.wx-housebtn { position: absolute; top: calc(22px + var(--safe-t)); inset-inline-start: calc(22px + var(--safe-l)); z-index: 3; pointer-events: auto; min-height: 46px; padding: 0 18px; background: #24343c; color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); }
+.wx-housebtn::before { content: '\2190'; font-size: 16px; }
+html[dir="rtl"] .wx-housebtn::before { content: '\2192'; }
+@media (hover: hover) { .wx-housebtn:hover { background: #ffed9c; color: #1c2a31; } }
+@media (max-width: 640px) { .wx-housebtn { top: auto; bottom: calc(150px + var(--safe-b)); } }

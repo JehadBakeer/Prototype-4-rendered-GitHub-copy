@@ -70,6 +70,7 @@
     zoomIn: ['تكبير', 'Zoom in'],
     zoomOut: ['تصغير', 'Zoom out'],
     whole: ['كامل المخطط', 'Whole plan'],
+    houseView: ['خارج المنزل', 'House view'],
     planOf: (level) => [`مخطط ${FLOORS[level][1]}`, `${FLOORS[level][2]} plan`],
     startDoor: ['نبدأ من باب الفيلا', 'We start at the front door'],
     drag: ['اسحب لتشوف المكان بنفسك', 'Drag to look around'],
@@ -240,6 +241,7 @@
     <div class="wx-hintline" data-el="hintLine"></div>
     <section class="wx-plan" data-el="plan" aria-labelledby="wx-plan-label">
       <h2 class="wx-sr" id="wx-plan-label" data-el="planLabel"></h2>
+      <button class="wx-pill wx-housebtn" type="button" data-el="houseBtn" data-t="houseView"></button>
       <div class="wx-plan-head" data-el="planHead"><div class="wx-tabs" role="tablist" data-el="tabs"></div></div>
       <div class="wx-card" data-el="card"></div>
       <div class="wx-hit" data-el="hit" aria-hidden="true"></div>
@@ -1259,6 +1261,16 @@
   };
   $.zoomIn.addEventListener('click', () => zoomBy(1.6));
   $.zoomOut.addEventListener('click', () => zoomBy(1 / 1.6));
+  /* Back outside, to the house (2026-12-17, owner: "cant go back outside from the floor plan"). */
+  $.houseBtn.addEventListener('click', () => {
+    const h = H();
+    if (!h || h.busy || h.mode !== 'floor' || acting) return;
+    unlockAll();
+    const g = G();
+    if (g && g.running) g.stop();
+    planCtx.back = null;
+    h.exitFloor();
+  });
   $.whole.addEventListener('click', () => { touchedPlan(); tweenView({ zoom: 1, panX: 0, panY: 0 }, 320, easeOut); });
 
   /* What the plan offers below the card. */
