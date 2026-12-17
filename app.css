@@ -270,3 +270,12 @@ html.touch #tour.dragging .tour-way { visibility: hidden; }
 /* One way back out (2026-12-17, owner: "there are two buttons to go back outside, remove the one on the top right, keep
    the top left"): the top bar's Orbit button is gone; "Whole house view" at the top left stays. */
 #nav-orbit { display: none !important; }
+/* A phone held upright, on a floor plan (2026-12-17, owner's iPhone screenshot: "there is too much here, also the bars are
+   very ugly"): no blown-up blurred plan above and below, only the plain walnut ground; the picture-only rooms' rings left
+   off, and the room names smaller, so the strip of plan reads cleanly. */
+@media (orientation: portrait) {
+  html.small .plan-fill { background: radial-gradient(ellipse at 50% 50%, #3a2a1d 0%, #1f160f 75%) !important; filter: none !important; inset: 0; }
+  html.small .app[data-mode="floor"] .marker.photo { display: none; }
+  html.small .app[data-mode="floor"] .marker span { font-size: 9px; padding: 3px 8px; letter-spacing: 0.04em; bottom: calc(100% + 4px); }
+  html.small .app[data-mode="floor"] .marker i { width: 7px; height: 7px; }
+}
