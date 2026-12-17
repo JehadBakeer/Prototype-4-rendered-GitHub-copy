@@ -1839,24 +1839,57 @@
      the visitor came from; in a room, down opens this floor's plan. A trackpad's pinch (ctrl + wheel) still zooms the plan. */
   let wheelSum = 0;
   let wheelUntil = 0;
+  let pinchSum = 0;
+  const wheelStep = (into) => {
+    const h = H();
+    if (!h) return;
+    unlockAll();
+    if (screen === 'rest') {
+      if (into && !h.busy) goFloor(h.hoverLevel != null ? h.hoverLevel : 0);
+    } else if (screen === 'plan') {
+      if (h.busy || h.mode !== 'floor') return;
+      if (into) { if (hoverStop) goToRoom(hoverStop); else if (footAction) footAction(); }
+      else if (planCtx.back) returnBack();
+      else { const g = G(); if (g && g.running) g.stop(); h.exitFloor(); }
+    } else if (screen === 'room') {
+      if (into) { if (W() && W().takeHot) W().takeHot(); }
+      else openPlanFromRoom();
+    }
+  };
+  /* Two-finger scroll on a trackpad sends many small steps and then a long glide: each step in or out needs a clear push
+     (36 px), and nothing more counts until the glide has stopped for 250 ms (owner 12-17: "the scroll/pinch (mouse pad)
+     doesn't work"). A trackpad pinch comes as ctrl + wheel: on the plan it zooms the plan until the plan is at its
+     smallest, then a further pinch closed steps out; anywhere else, pinch open = in, pinch closed = out. The browser's own
+     page zoom is kept off. */
+  let lastWheel = 0;
   window.addEventListener('wheel', (event) => {
-    if (event.ctrlKey || sheet || detailsOpen || menuOpen) return;
-    if (event.target.closest && event.target.closest('.wx-sheet, .wx-details, .wx-menu')) return;
+    if (event.ctrlKey) event.preventDefault();
+    if (sheet || detailsOpen || menuOpen) return;
+    if (event.target.closest && event.target.closest('.wx-sheet, .wx-details, .wx-menu, .minimap')) return;
     const now = performance.now();
-    if (acting || now < wheelUntil) { wheelSum = 0; return; }
-    wheelSum += event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+    const gap = now - lastWheel;
+    lastWheel = now;
+    const dy = event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+    if (acting || now < wheelUntil) { if (gap > 250) wheelUntil = 0; else { wheelSum = 0; pinchSum = 0; return; } }
+    if (event.ctrlKey) {
+      if (screen === 'plan' && pv && event.target.closest && event.target.closest('.wx-hit')) {
+        if (dy < 0 || pv.zoom > 1.01) return; /* the card's own zoom (its wheel handler) */
+      }
+      pinchSum += dy;
+      if (Math.abs(pinchSum) < 24) return;
+      const into = pinchSum < 0;
+      pinchSum = 0;
+      wheelUntil = now + 100000;
+      wheelStep(into);
+      return;
+    }
+    wheelSum += dy;
     if (Math.abs(wheelSum) < 36) return;
     const into = wheelSum < 0;
     wheelSum = 0;
-    wheelUntil = now + 950;
-    if (screen === 'plan') {
-      const h = H();
-      if (!h || h.busy || h.mode !== 'floor') return;
-      unlockAll();
-      if (into) { if (hoverStop) goToRoom(hoverStop); else if (footAction) footAction(); }
-      else if (planCtx.back) returnBack();
-    } else if (screen === 'room' && !into) openPlanFromRoom();
-  }, { passive: true });
+    wheelUntil = now + 100000;
+    wheelStep(into);
+  }, { passive: false });
   /* Two fingers drawn together in a room step out to the floor's plan, as the wheel down (the old site's pinch). */
   let pinchFrom = null;
   const fingerGap = (list) => Math.hypot(list[0].clientX - list[1].clientX, list[0].clientY - list[1].clientY);

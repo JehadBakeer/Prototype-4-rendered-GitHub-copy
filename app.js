@@ -2001,6 +2001,7 @@
     enterFloor,
     exitFloor,
     switchFloor,
+    get hoverLevel() { return hoverLevel; },
     enterTour: (key, end) => enterTourAt(key, end),
     planFromStop,
     goToOrbit,

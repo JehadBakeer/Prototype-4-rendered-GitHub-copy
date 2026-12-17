@@ -1126,6 +1126,8 @@
     },
     get skipMoves() { return skipMoves; },
     set skipMoves(value) { skipMoves = !!value; try { localStorage.setItem('wareef-moves', skipMoves ? 'off' : 'on'); } catch (error) { /* private mode */ } },
+    /* The doorway pointed at, taken (the wheel up in a room, ui.js); false if none is lit. */
+    takeHot() { if (waysOff || busy || !hotWay || hotWay.element.hidden) return false; window.dispatchEvent(new CustomEvent('walk-door')); hotWay.act(); return true; },
     get waysOff() { return waysOff; },
     set waysOff(value) { waysOff = !!value; buttonsBox.hidden = waysOff; if (waysOff) setHot(null); },
     face(yaw, pitch) {
