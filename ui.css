@@ -13,8 +13,21 @@
 .plan-shapes polygon.hot { fill: rgba(255, 237, 156, 0.38) !important; stroke: #ffe27a !important; stroke-width: 2px !important; }
 /* the old plan's gold mist fills the pointed-at room (2026-12-17, owner); the shape keeps only its line */
 html.wx-mist .plan-shapes polygon.hot { fill: transparent !important; }
+/* The doorways in a room, in the new interface's colours (2026-12-17, owner: "whatever you add back fits the new style"):
+   a dark pill with the room's name and a yellow dot; pointed at, the pill turns yellow and the doorway fills with a yellow haze. */
+.tour-way-fog { fill: var(--yellow); }
+.tour-way-edge { stroke: var(--yellow-line); }
+.tour-door, html[lang="ar"] .tour-door, .tour-doors-bottom .tour-door { gap: 9px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 999px; background: #24343c; border: 2px solid rgba(255, 255, 255, 0.9); color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); transition: background 0.2s ease, color 0.2s ease; }
+.tour-door .tour-door-name, html[lang="ar"] .tour-door .tour-door-name { position: static; transform: none; opacity: 1; clip-path: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: inherit; font-family: inherit; font-size: inherit; font-weight: inherit; letter-spacing: 0; text-transform: none; transition: none; }
+.tour-door::before { width: 11px; height: 11px; background: var(--yellow) !important; border: 0 !important; opacity: 1; box-shadow: 0 0 0 3px rgba(255, 237, 156, 0.35); }
+.tour-door.is-hot, .tour-door:hover, .tour-door:focus-visible { background: var(--yellow); border-color: var(--yellow); color: var(--ink-deep); }
+.tour-door.is-hot::before, .tour-door:hover::before, .tour-door:focus-visible::before { background: var(--ink) !important; box-shadow: none; }
+.tour-door.is-soon { color: rgba(255, 255, 255, 0.6); }
+.tour-door.is-soon::before { background: rgba(255, 255, 255, 0.45); }
+.tour-doors-bottom { bottom: calc(150px + var(--safe-b)); }
+.tour-doors-bottom .tour-door.is-behind::before { color: var(--yellow); }
+.tour-doors-bottom .tour-door.is-behind:hover::before { color: var(--ink); }
 /* the room's name button lights with the room pointed at (2026-12-17, owner) */
-.wx-label.is-go.is-hot { background: var(--yellow); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); }
 .stage { background: #1d1915; }
 html.wx-plan-on .stage { background: #d2d5d5; }
 .tour-still { background: transparent; }
@@ -369,3 +382,9 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 @media (hover: hover) { .wx-rest-floor:hover { background: var(--yellow); color: var(--ink-deep); } }
 .wx-rest-go { width: min(100%, 360px); }
 @media (max-height: 500px) { .wx-rest { gap: 8px; } .wx-rest-hint { font-size: 13px; padding: 5px 14px; } .wx-rest-floor { min-height: 40px; } .wx-rest-go { min-height: 46px; } }
+/* The plan's room buttons stand out (2026-12-17, owner: "the buttons arnt noticable"): charcoal pills with a yellow dot. */
+.wx-label.is-go { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 15px 0 12px; font-size: 14px; font-weight: 800; color: #fff; background: #24343c; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28); }
+.wx-label.is-go::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); }
+@media (hover: hover) { .wx-label.is-go:hover { background: var(--yellow); color: var(--ink-deep); } .wx-label.is-go:hover::before { background: var(--ink); } }
+.wx-label.is-go.is-hot { background: var(--yellow); color: var(--ink-deep); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+.wx-label.is-go.is-hot::before { background: var(--ink); }

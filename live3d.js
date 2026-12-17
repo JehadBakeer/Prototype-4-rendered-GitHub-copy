@@ -13,7 +13,7 @@
    The stops' lit doorways are the live site's too: their corners in the model, projected through the stop's camera
    (walkthrough.js). */
 (() => {
-  const GOLD = 0xe6bd7c;
+  const GOLD = 0xffe27a; /* the new interface's yellow (owner 12-17: everything in the new style's colours); was 0xe6bd7c */
   const FF = 0.03;
   const CEILINGS = [3.28, 3.08, 2.95];
   const FLOOR_H = 3.35;
@@ -341,7 +341,7 @@
     glass: new THREE.MeshBasicMaterial({ color: 0x000000, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, side: THREE.DoubleSide }),
     band: new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }),
   }));
-  const glassGold = new THREE.Color(0xffa04a);
+  const glassGold = new THREE.Color(0xffe9a8);
   /* The floor's own walls, doors, slab and glass, each a copy sharing its geometry, standing where it stands. */
   const glowSceneOf = (level) => {
     if (glowScenes[level]) return glowScenes[level];
@@ -767,8 +767,8 @@
         float wisp = (fbm(vec3(spot * 1.4, h + t * 0.2)) - 0.5) * 0.5;
         float edge = fill * 1.35;
         float spread = 1.0 - smoothstep(edge - 0.3, edge, length(spot - centre) / reach + wisp);
-        vec3 deep = vec3(0.09, 0.05, 0.015);
-        vec3 bright = vec3(0.79, 0.51, 0.2);
+        vec3 deep = vec3(0.11, 0.1, 0.035);
+        vec3 bright = vec3(1.0, 0.84, 0.32);
         vec3 colour = mix(deep, bright, clamp(0.3 + h * 0.45 + billow * 0.35, 0.0, 1.0));
         gl_FragColor = vec4(colour, min(1.0, opacity * density * inside * spread * (6.5 / layers)));
         #include <encodings_fragment>
