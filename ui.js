@@ -387,7 +387,8 @@
     savedPos[s.level] = s;
     store.set('wareef-last', { ...s, ended: false });
   };
-  window.addEventListener('pagehide', () => { if (screen === 'room') remember(); });
+  let tourEnded = false;
+  window.addEventListener('pagehide', () => { if (screen === 'room' && !tourEnded) remember(); });
 
   /* ---------- The control bar's middle button ---------- */
   const orbitPaused = () => {
@@ -450,7 +451,6 @@
   const afterFacade = () => {
     const h = H();
     setTimeout(() => { try { h.keepRest(); } catch (error) { /* loading later is fine */ } }, 600);
-    if (!touch) setTimeout(() => { if (screen === 'facade' && !sheet) $.cta.focus({ preventScroll: true }); }, 400);
   };
   if (window.SiteReady) begin(); else window.addEventListener('site-ready', begin, { once: true });
 
@@ -549,7 +549,6 @@
       previewTimer = requestAnimationFrame(step);
     };
     previewTimer = requestAnimationFrame(step);
-    if (!touch) setTimeout(() => { if (screen === 'preview') $.previewBtn.focus({ preventScroll: true }); }, 200);
   };
   $.previewBtn.addEventListener('click', () => { unlockAll(); goGround(); });
 
@@ -621,6 +620,7 @@
     const safeL = parseFloat(cs.getPropertyValue('--safe-l')) || 0;
     const safeR = parseFloat(cs.getPropertyValue('--safe-r')) || 0;
     sideLayout = vw >= vh * 1.3 && vh < 620;
+    $.plan.classList.toggle('is-side', sideLayout);
     const gap = sideLayout ? 12 : 14;
     let box;
     const head = $.planHead;
@@ -1112,7 +1112,6 @@
     userPlan = false;
     renderFoot();
     if (s && !reduce) await tweenView({ zoom: 1, panX: 0, panY: 0 }, 1000, easeInOut);
-    if (!touch) setTimeout(() => $.footMain.focus({ preventScroll: true }), 50);
   });
   $.planBtn.addEventListener('click', () => openPlanFromRoom());
   $.troublePlan.addEventListener('click', () => { $.trouble.hidden = true; openPlanFromRoom(); });
@@ -1133,7 +1132,8 @@
   const enterRoomScreen = () => {
     setScreen('room');
     paintRoom();
-    if (!firstRoomShown) {
+    const w = W();
+    if (!firstRoomShown && w && w.room === 'outside') {
       firstRoomShown = true;
       setBar(false);
       caption(t('startDoor'), { kind: 'intro', ms: 3200 });
@@ -1141,10 +1141,15 @@
         setBar(true);
         if (!dragHinted && screen === 'room') { dragHinted = true; caption(t('drag'), { kind: 'hint', ms: 4500 }); }
       }, 3300);
-    } else setBar(true);
+    } else {
+      firstRoomShown = true;
+      setBar(true);
+      if (!dragHinted) { dragHinted = true; setTimeout(() => { if (screen === 'room') caption(t('drag'), { kind: 'hint', ms: 4500 }); }, 900); }
+    }
   };
   const onPart = () => { paintMid(); };
   const onArrived = (index, part) => {
+    tourEnded = false;
     paintRoom();
     if (part && part.stop) remember();
   };
@@ -1331,6 +1336,7 @@
   const showEnd = () => {
     const g = G();
     if (g && g.running) g.pause();
+    tourEnded = true;
     store.set('wareef-last', { ...(snapshot() || {}), ended: true, at: Date.now() });
     openSheet((el) => {
       el.setAttribute('aria-labelledby', 'wx-end-title');
@@ -1407,10 +1413,10 @@
     applyMute();
     setScreen('rise');
     $.riseTitle.textContent = floorTitle(last.level || 0);
-    await h.opening.skip();
-    await h.enterTour(last.stop, last.view);
     firstRoomShown = true;
     dragHinted = true;
+    await h.opening.skip();
+    await h.enterTour(last.stop, last.view);
     enterRoomScreen();
     if (g) {
       const index = last.part >= 0 ? last.part : g.partOfStop(last.stop);
