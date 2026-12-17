@@ -2379,6 +2379,10 @@
       /* Phones on a slow connection (2026-12-15, owner: "reduce the loading time so that i can test it on a phone with a
          bad connection"): a phone gets light copies made for its screen: the orbit at 640 x 360 (7 MB instead of 47 MB)
          and every flight at 854 x 480 in flights/phone/ (6 MB instead of 31 MB); the films' frames and timing are the same. */
+      /* REST, computers and tablets (owner 12-18: "the site should be seamless ... the orbit already loaded from the start"):
+         one light orbit film, 1280 x 720, every frame of the 60 fps orbit, a key frame every 12 (13 MB instead of 162 MB),
+         loaded during the landing; the rest view itself stays the sharp still until the first drag. */
+      if (REST && !(window.SiteTouch && SiteTouch.small)) { orbit.video = 'orbit-light.mp4'; dragSrc = null; }
       if (window.SiteTouch && SiteTouch.small) {
         orbit.video = 'orbit-phone.mp4';
         if (flights) flights = JSON.parse(JSON.stringify(flights).replace(/"flights\/(?!phone\/)/g, '"flights/phone/'));
@@ -2386,7 +2390,7 @@
       let startFilms;
       const filmsGo = new Promise((go) => { startFilms = go; });
       /* REST: one film after the other, the drag copy first, and paused while the visitor is inside (fetchWhole calm). */
-      const calm = REST ? () => mode !== 'building' || busy : null;
+      const calm = REST ? () => mode !== 'building' && mode !== 'moving' && openingOver : null;
       const films = REST ? filmsGo.then(async () => {
         const dragUrl = dragSrc ? await fetchWhole(dragSrc, tell('drag'), calm).catch(() => null) : null;
         const forwardUrl = await fetchWhole(orbit.video, tell('forward'), calm).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward'), calm).catch(() => 'orbit-drag.mp4') : orbit.video));
@@ -2458,14 +2462,7 @@
       /* REST: the orbit films only start downloading once the house is on screen and its floors are ready. */
       /* Every floor's films (a few MB) kept first, so a floor never waits behind the orbit films. */
       if (REST) {
-        window.SiteLiveReady.then(() => wait(1500)).then(async () => {
-          const floorFilms = [];
-          Object.values((flights && flights.levels) || {}).forEach((list) => list.forEach((f) => [f.in, f.out, f.outFast].forEach((src) => src && floorFilms.push(src))));
-          ((flights && flights.switches) || []).forEach((f) => f.file && floorFilms.push(f.file));
-          await keepFilms(floorFilms).catch(() => {});
-          await orbitWanted;
-          startFilms();
-        });
+        window.SiteLiveReady.then(() => startFilms());
       }
       window.SiteOrbitReady = (async () => {
         const [forwardUrl, dragUrl] = await films;
