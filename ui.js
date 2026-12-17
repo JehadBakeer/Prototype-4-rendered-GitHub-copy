@@ -537,9 +537,9 @@
     if (!ok) { await h.opening.skip(); toRest(); return; }
     setScreen('facade');
     afterFacade();
-    /* Settled at the house while he gives the figures; the lift starts as he finishes them (01_opening.mp3, ~10.4 s). */
-    const hold = Math.max(1500, 10400 - (performance.now() - began));
-    await wait(hold);
+    /* A brief stop at the street, then the lift (owner 12-17: "no pause at the ground, just a brief stop then rise"). */
+    void began;
+    await wait(600);
     if (screen !== 'facade') return;
     await h.opening.rise();
     toRest();
