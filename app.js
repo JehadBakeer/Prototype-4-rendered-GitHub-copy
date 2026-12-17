@@ -2390,7 +2390,7 @@
       let startFilms;
       const filmsGo = new Promise((go) => { startFilms = go; });
       /* REST: one film after the other, the drag copy first, and paused while the visitor is inside (fetchWhole calm). */
-      const calm = REST ? () => mode !== 'building' && mode !== 'moving' && openingOver : null;
+      const calm = REST ? () => openingOver && mode !== 'building' : null;
       const films = REST ? filmsGo.then(async () => {
         const dragUrl = dragSrc ? await fetchWhole(dragSrc, tell('drag'), calm).catch(() => null) : null;
         const forwardUrl = await fetchWhole(orbit.video, tell('forward'), calm).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward'), calm).catch(() => 'orbit-drag.mp4') : orbit.video));
