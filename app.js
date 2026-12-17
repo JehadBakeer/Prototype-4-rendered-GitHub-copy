@@ -45,6 +45,10 @@
      60 fps orbit films load once the house is on screen; from then a drag at the rest view turns the house (the orbit's
      frame at the opening's end time is the rest view). Until they are in, the rest view stays a still. */
   let orbitLive = false;
+  window.SiteRest = REST;
+  /* When the orbit films start: once the rooms are all kept, or at the first drag on the house, whichever comes first. */
+  let wantOrbit;
+  const orbitWanted = new Promise((go) => { wantOrbit = go; });
 
   const loadData = (name) => (fromFile && window.SITE_DATA ? Promise.resolve(window.SITE_DATA[name])
     : fetch(`${name}.json`, { cache: 'no-cache' }).then((r) => r.json()).catch(() => window.SITE_DATA && window.SITE_DATA[name]));
@@ -609,13 +613,17 @@
   view.addEventListener('pointermove', (event) => {
     if (mode !== 'building' || !orbit) return;
     if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
-    if (REST && !orbitLive) { if (pointer && !busy && openingOver) setHover(floorAt(pointer.x, pointer.y)); return; }
+    if (REST && !orbitLive) {
+      if (drag && event.pointerId === drag.id && openingOver && Math.abs(event.clientX - drag.x) > 6) { drag.moved = true; wantOrbit(); }
+      if (pointer && !busy && openingOver) setHover(floorAt(pointer.x, pointer.y));
+      return;
+    }
     if (REST && !openingOver) return;
     if (drag && event.pointerId === drag.id) {
       if (!drag.moved && Math.abs(event.clientX - drag.x) > 6) {
         drag.moved = true;
         /* From the rest still (the opening's or a way-out film's last frame) to the orbit film on that same frame. */
-        if (restOnFlight) { restOnFlight = false; hideFlight(); }
+        if (restOnFlight) { restOnFlight = false; if (flights && flights.opening) shownTime = flights.opening.endTime; hideFlight(); }
         app.classList.add('dragging');
         setHover(null);
         if (orbitTour.on) orbitTour.paused = true;
@@ -2000,7 +2008,9 @@
     if (restKept || fromFile || !flights) return;
     restKept = true;
     keepFilms([...Object.values(flights.levels || {}).flat().flatMap((item) => [item.in, item.out, item.outFast]), ...(flights.switches || []).map((s) => s.file)])
-      .then(() => { if (window.Walkthrough && Walkthrough.keepAll) Walkthrough.keepAll(Object.values(photos || {}).flat()); });
+      .then(() => (window.Walkthrough && Walkthrough.keepAll ? Walkthrough.keepAll(Object.values(photos || {}).flat()) : null))
+      .catch(() => {})
+      .then(() => wantOrbit());
     readySwitches();
   };
   /* What the guided tour (guide.js, 2026-12-11) and the new interface (ui.js, 2026-12-17) drive. */
@@ -2247,7 +2257,43 @@
   /* A film too big for the web host (GitHub Pages takes files up to 100 MB) goes up in pieces: <film>.parts holds how
      many, <film>.part1, .part2 ... are its bytes in order. When the whole film is not there, the pieces are fetched
      together and joined back into the same film. */
-  const fetchWhole = async (url, onBytes) => {
+  /* calm (the orbit films behind the rest view, owner 12-18: "selecting the floor worked for a moment then stopped"): the
+     pieces come one after another on one connection, and reading stops while calm() says so (the visitor is inside),
+     so a floor or a room never waits behind 162 MB. */
+  const fetchWhole = async (url, onBytes, calm = null) => {
+    if (calm) {
+      const hold = async () => { while (calm()) await wait(300); };
+      await hold();
+      let first = await fetch(url);
+      let urls = [url];
+      if (!first.ok) {
+        const count = await fetch(`${url}.parts`).then((r) => (r.ok ? r.text() : '0')).then((t) => parseInt(t, 10) || 0);
+        if (!count) throw new Error(`${url}: ${first.status}`);
+        urls = Array.from({ length: count }, (_, i) => `${url}.part${i + 1}`);
+        first = null;
+      }
+      const sizes = urls.map(() => 0);
+      const pieces = [];
+      let got = 0;
+      for (let i = 0; i < urls.length; i += 1) {
+        await hold();
+        const response = first || await fetch(urls[i]);
+        first = null;
+        if (!response.ok) throw new Error(`${url}: a piece is missing`);
+        sizes[i] = Number(response.headers.get('Content-Length')) || 0;
+        const guess = sizes[i] * urls.length;
+        const reader = response.body.getReader();
+        for (;;) {
+          if (calm()) await hold();
+          const { done, value } = await reader.read();
+          if (done) break;
+          pieces.push(value);
+          got += value.length;
+          onBytes(got, Math.max(guess, got));
+        }
+      }
+      return URL.createObjectURL(new Blob(pieces, { type: 'video/mp4' }));
+    }
     let responses = [await fetch(url)];
     if (!responses[0].ok) {
       const count = await fetch(`${url}.parts`).then((r) => (r.ok ? r.text() : '0')).then((t) => parseInt(t, 10) || 0);
@@ -2312,7 +2358,13 @@
       }
       let startFilms;
       const filmsGo = new Promise((go) => { startFilms = go; });
-      const films = filmsGo.then(() => Promise.all([
+      /* REST: one film after the other, the drag copy first, and paused while the visitor is inside (fetchWhole calm). */
+      const calm = REST ? () => mode !== 'building' || busy : null;
+      const films = REST ? filmsGo.then(async () => {
+        const dragUrl = dragSrc ? await fetchWhole(dragSrc, tell('drag'), calm).catch(() => null) : null;
+        const forwardUrl = await fetchWhole(orbit.video, tell('forward'), calm).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward'), calm).catch(() => 'orbit-drag.mp4') : orbit.video));
+        return [forwardUrl, dragUrl];
+      }) : filmsGo.then(() => Promise.all([
         fetchWhole(orbit.video, tell('forward')).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward')).catch(() => 'orbit-drag.mp4') : orbit.video)),
         dragSrc ? fetchWhole(dragSrc, tell('drag')).catch(() => null) : null,
       ]));
@@ -2377,7 +2429,17 @@
       window.dispatchEvent(new CustomEvent('site-ready'));
       plans.floors.forEach(planImage);
       /* REST: the orbit films only start downloading once the house is on screen and its floors are ready. */
-      if (REST) window.SiteLiveReady.then(() => wait(1500)).then(() => startFilms());
+      /* Every floor's films (a few MB) kept first, so a floor never waits behind the orbit films. */
+      if (REST) {
+        window.SiteLiveReady.then(() => wait(1500)).then(async () => {
+          const floorFilms = [];
+          Object.values((flights && flights.levels) || {}).forEach((list) => list.forEach((f) => [f.in, f.out, f.outFast].forEach((src) => src && floorFilms.push(src))));
+          ((flights && flights.switches) || []).forEach((f) => f.file && floorFilms.push(f.file));
+          await keepFilms(floorFilms).catch(() => {});
+          await orbitWanted;
+          startFilms();
+        });
+      }
       window.SiteOrbitReady = (async () => {
         const [forwardUrl, dragUrl] = await films;
         video.src = forwardUrl;

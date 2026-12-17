@@ -49,6 +49,7 @@
     restHint: ['مرّر على أي دور لتراه، واضغط لتدخله', 'Point at a floor to see it, click to go in'],
     restHintTouch: ['اضغط على دور لتراه، واضغط مرة أخرى لتدخله', 'Tap a floor to see it, tap again to go in'],
     restHintOrbit: ['اسحب لتدوير المنزل، ومرّر على أي دور لتراه، واضغط لتدخله', 'Drag to turn the house, point at a floor to see it, click to go in'],
+    orbitLoading: ['جارٍ تحميل تدوير المنزل', 'Loading the turn'],
     restHintOrbitTouch: ['اسحب لتدوير المنزل، واضغط على دور لتراه، ثم اضغط مرة أخرى لتدخله', 'Drag to turn the house, tap a floor to see it, tap again to go in'],
     freeNote: ['اختر غرفة لتدخلها، أو ابدأ جولة الدور', 'Pick a room to go in, or start the floor tour'],
     landFacts: [['فيلا وريف A28 في الرياض', 'Wareef A28 villa, Riyadh'], ['٤ غرف نوم، بناء نحو ٣٦٤ م²', '4 bedrooms, about 364 m² built'], ['مجلس، صالة عائلة وسطح بإطلالة', 'Majlis, family living and a roof terrace']],
@@ -565,6 +566,12 @@
     toRest();
   };
   $.playBtn.addEventListener('click', () => startSite());
+  /* A drag before the orbit films are in starts their download: the hint shows how far it has come. */
+  window.addEventListener('site-orbit-load', (e) => {
+    if (screen !== 'rest' || window.SiteOrbitLive || !window.SiteRest) return;
+    const p = Math.round(clamp(e.detail || 0, 0, 0.99) * 100);
+    $.restHint.textContent = ar() ? `${t('orbitLoading')} ${num(p)}٪` : `${t('orbitLoading')} ${p}%`;
+  });
   window.addEventListener('site-orbit-live', () => { if (screen === 'rest') $.restHint.textContent = t(touch ? 'restHintOrbitTouch' : 'restHintOrbit'); });
   const paintRest = () => {
     $.restHint.textContent = t(window.SiteOrbitLive ? (touch ? 'restHintOrbitTouch' : 'restHintOrbit') : (touch ? 'restHintTouch' : 'restHint'));
@@ -601,7 +608,10 @@
     /* The rest of the house (every film and picture, ~150 MB) only once the orbit film is in: started together they
        shared the connection and the wait for the 360° tour grew (owner 12-17: "the loading was shorter before"). */
     const rest = () => setTimeout(() => { try { h.keepRest(); } catch (error) { /* loading later is fine */ } }, 600);
-    if (window.SiteOrbitReady) window.SiteOrbitReady.then(rest, rest); else rest();
+    /* With the rest view (no orbit turn at the start) the rooms load at once; the orbit films come in behind them and
+       pause while the visitor is inside (app.js), so a room never waits for the orbit. */
+    if (window.SiteRest) rest();
+    else if (window.SiteOrbitReady) window.SiteOrbitReady.then(rest, rest); else rest();
   };
   if (window.SiteReady) begin(); else window.addEventListener('site-ready', begin, { once: true });
 
