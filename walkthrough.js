@@ -160,15 +160,33 @@
     if (keeper.started) return;
     keeper.started = true;
     await Walkthrough.ready;
-    const films = [], shots = [], stills = [];
-    Object.entries(tour.rooms).forEach(([key, stop]) => {
+    const stills = [];
+    /* In the order the visitor meets them (owner 12-18: "it loads when I press next in the guide"): the guided tour's
+       stops first, each with its picture and the films that arrive there from the stops before it, then the rest of the
+       house outward from the start. */
+    const order = [];
+    const g = window.SiteGuide;
+    ((g && g.stops) || []).forEach((key) => tour.rooms[key] && !order.includes(key) && order.push(key));
+    for (let i = 0, queue = [tour.start, ...order]; i < queue.length; i += 1) {
+      const key = queue[i];
+      if (!tour.rooms[key]) continue;
+      if (!order.includes(key)) order.push(key);
+      tour.links.forEach((link) => { if (link.from === key && !queue.includes(link.to)) queue.push(link.to); });
+    }
+    Object.keys(tour.rooms).forEach((key) => !order.includes(key) && order.push(key));
+    const blobs = [];
+    const seen = new Set();
+    order.forEach((key) => {
+      const stop = tour.rooms[key];
       const real = realOf(key);
-      if (real) shots.push(real.image);
-      if (stop.image) shots.push(stop.image);
+      if (real) blobs.push(real.image);
+      if (stop.image) blobs.push(stop.image);
+      tour.links.forEach((link) => { if (link.to === key && seen.has(link.from)) (link.clips || []).forEach((clip) => clip && clip.file && blobs.push(clip.file)); });
+      seen.add(key);
       (stop.pictures || []).forEach((p) => p && p.file && stills.push(p.file));
     });
-    tour.links.forEach((link) => (link.clips || []).forEach((clip) => clip && clip.file && films.push(clip.file)));
-    const list = [...new Set([...shots, ...films])].map((url) => [url, 'blob']).concat([...new Set([...stills, ...extra])].map((url) => [url, 'held']));
+    tour.links.forEach((link) => (link.clips || []).forEach((clip) => clip && clip.file && blobs.push(clip.file)));
+    const list = [...new Set(blobs)].map((url) => [url, 'blob']).concat([...new Set([...stills, ...extra])].map((url) => [url, 'held']));
     for (const [url, kind] of list) {
       if (keeper.bytes >= KEEP_BUDGET) break;
       if (counted.has(url)) continue;
