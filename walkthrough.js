@@ -686,12 +686,16 @@
   };
 
   let drag = null;
+  /* The new interface (2026-12-17, owner's UI boards PDF): moving between rooms is the player's next / previous, so the
+     doorways are neither drawn nor pressed (waysOff); a pause holds the guide's turns and the move films (paused). */
+  let waysOff = true;
+  let paused = false;
   /* A press on a doorway that does not move is a click on it; one that moves is a drag to look around, as anywhere else. */
   const CLICK_SLOP = 6;
   stage.addEventListener('pointerdown', (event) => {
     if (busy) return;
     const box = stage.getBoundingClientRect();
-    const way = wayAt(event.clientX - box.left, event.clientY - box.top);
+    const way = waysOff ? null : wayAt(event.clientX - box.left, event.clientY - box.top);
     const fixed = limits().fixed;
     if (fixed && !way) return;
     drag = { x: event.clientX, y: event.clientY, yaw: view.yaw, pitch: view.pitch, id: event.pointerId, act: way ? way.act : null, moved: false, fixed };
@@ -700,13 +704,17 @@
     hint.classList.remove('on');
   });
   stage.addEventListener('pointermove', (event) => {
-    if (!drag && !busy && event.pointerType === 'mouse' && !(event.target.closest && event.target.closest('.tour-door'))) {
+    if (!waysOff && !drag && !busy && event.pointerType === 'mouse' && !(event.target.closest && event.target.closest('.tour-door'))) {
       const box = stage.getBoundingClientRect();
       setHot(wayAt(event.clientX - box.left, event.clientY - box.top));
       stage.style.cursor = hotWay ? 'pointer' : '';
     }
     if (!drag || event.pointerId !== drag.id) return;
-    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > CLICK_SLOP) drag.moved = true;
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > CLICK_SLOP) {
+      drag.moved = true;
+      /* The visitor takes the view (the new interface pauses the guide on it). */
+      window.dispatchEvent(new CustomEvent('walk-drag'));
+    }
     if (drag.fixed) return;
     /* Dragging right turns the view left and dragging down looks up, like the 3D tour, and the picture follows the finger whatever the screen size. */
     const box = cover();
@@ -868,6 +876,7 @@
       if (!after) window.Sound && Sound.play('move', { seconds: video.duration || null });
       video.classList.add('on');
       motion = { link, clip, video };
+      if (paused) video.pause();
       await new Promise((done) => {
         if (video.ended) { done(); return; }
         video.addEventListener('ended', done, { once: true });
@@ -997,11 +1006,11 @@
       return tour;
     })(),
     /* Opens at a stop, on its own view. */
-    async enter(key) {
+    async enter(key, end = null) {
       await Walkthrough.ready;
       stage.hidden = false;
       busy = false;
-      await arrive(key, null);
+      await arrive(key, end && Number.isFinite(end.yaw) ? { yaw: end.yaw, pitch: end.pitch, fov: end.fov || tour.rooms[key].fov } : null);
       showButtons();
       prepareNext();
       hint.classList.add('on');
@@ -1047,14 +1056,24 @@
     /* For the guided tour (guide.js, 2026-12-11): a slow, eased look to a yaw and pitch; the view set at once (a stop's
        arrival view); and a trip through the given stops by the existing films, resolving once it has arrived. */
     async look(yaw, pitch, seconds = 1.4) {
-      const fy = view.yaw;
-      const fp = view.pitch;
-      const dy = wrap(yaw - fy);
-      const dp = pitch - fp;
+      let fy = view.yaw;
+      let fp = view.pitch;
+      let dy = wrap(yaw - fy);
+      let dp = pitch - fp;
       const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-      const t0 = performance.now();
+      let t0 = performance.now();
+      let ms = seconds * 1000;
       for (;;) {
-        const t = Math.min((performance.now() - t0) / (seconds * 1000), 1);
+        /* Paused (the new interface): the turn waits; on resume it carries on from wherever the visitor left the view,
+           over what was left of it (at least 0.8 s), so the camera goes back to the guide's way smoothly. */
+        if (paused) {
+          const done = Math.min((performance.now() - t0) / ms, 1);
+          while (paused) await frame();
+          fy = view.yaw; fp = view.pitch; dy = wrap(yaw - fy); dp = pitch - fp;
+          ms = Math.max(800, ms * (1 - done));
+          t0 = performance.now();
+        }
+        const t = Math.min((performance.now() - t0) / ms, 1);
         view.yaw = wrap(fy + dy * smoother(t));
         view.pitch = fp + dp * smoother(t);
         draw();
@@ -1062,6 +1081,14 @@
         await frame();
       }
     },
+    /* The new interface's pause: the guide's turns wait and a move film freezes on its frame. */
+    get paused() { return paused; },
+    set paused(value) {
+      paused = !!value;
+      if (motion && motion.video) { if (paused) motion.video.pause(); else motion.video.play().catch(() => {}); }
+    },
+    get waysOff() { return waysOff; },
+    set waysOff(value) { waysOff = !!value; if (waysOff) setHot(null); },
     face(yaw, pitch) {
       view.yaw = wrap(yaw);
       view.pitch = pitch;

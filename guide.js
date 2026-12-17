@@ -216,7 +216,7 @@
     if (player.dataset.file !== file) {
       player.pause();
       player.dataset.file = file;
-      player.muted = false;
+      player.muted = voiceMuted;
       player.src = a.src;
     }
     return player;
@@ -259,7 +259,7 @@
     speaking = a;
     await loaded(a);
     alive(token);
-    a.muted = false;
+    a.muted = voiceMuted;
     a.currentTime = from;
     duck(true);
     /* Soft entrance (owner 12-12: "starts too sudden, it startles me", then "starts late, make it start at the very
@@ -323,7 +323,11 @@
     const line = { done: false };
     const jobs = [say(token, part.file, step.from, step.to).finally(() => { line.done = true; })];
     (step.looks || []).forEach(([at, yaw, pitch, seconds]) => {
-      ctx.looks = ctx.looks.then(async () => { await untilAudio(token, part.file, step.from + at, line); await W().look(yaw, pitch, seconds); });
+      ctx.looks = ctx.looks.then(async () => {
+        await untilAudio(token, part.file, step.from + at, line);
+        looking += 1;
+        try { await W().look(yaw, pitch, seconds); } finally { looking -= 1; }
+      });
     });
     (step.lights || []).forEach(([at, names]) => {
       jobs.push((async () => { await untilAudio(token, part.file, step.from + at, line); H().lightRooms(names); })());
@@ -336,15 +340,19 @@
     try { await Promise.all(jobs); } catch (error) { await Promise.allSettled(jobs); throw error; }
   };
   const BREATH_MS = 800;
-  const playPart = async (token, part) => {
+  /* The step the guide is on in its part (the interface keeps it, to carry on from the same sentence later). */
+  let stepNow = 0;
+  const playPart = async (token, part, fromStep = 0) => {
     const ctx = { looks: Promise.resolve() };
     try {
       for (const [i, step] of part.steps.entries()) {
+        if (i < fromStep) continue;
+        stepNow = i;
         if (step.afterLooks) await ctx.looks;
         /* A breath between sentences, on the plans and in every room (owner 12-12: "the voice seems too rushed on the
            floor plans", then "do it for the rooms also"): each step jumps straight to its line's start, which cut the
            pauses in the recording. */
-        if (i > 0) await sleep(token, BREATH_MS);
+        if (i > fromStep) await sleep(token, BREATH_MS);
         await playStep(token, part, step, ctx);
       }
     } finally {
@@ -355,7 +363,7 @@
 
   /* ---------- Getting to a part ---------- */
   /* Jumped to (a skip, or the first part played): straight to the part's place, its arrival view. */
-  const placeAt = async (token, part) => {
+  const placeAt = async (token, part, keepView = false) => {
     const h = H();
     await untilFree(token);
     if (part.plan !== undefined) {
@@ -366,9 +374,14 @@
       await untilFree(token);
       return;
     }
-    if (!(h.mode === 'show' && W().room === part.stop)) await h.enterTour(part.stop);
+    if (!(h.mode === 'show' && W().room === part.stop)) {
+      if (h.mode === 'floor' && UI().beforeEnterFromPlan) await UI().beforeEnterFromPlan(part.stop);
+      alive(token);
+      await h.enterTour(part.stop);
+    }
     await untilFree(token);
     alive(token);
+    if (keepView) return;
     const view = arriveView(part);
     if (view) await W().look(view[0], view[1], 0.9);
   };
@@ -389,6 +402,9 @@
     const h = H();
     await untilFree(token);
     if (prev && prev.plan !== undefined && part.stop) {
+      /* From the plan to the door (owner's PDF, board 4): the interface draws the camera in on the plan first. */
+      if (UI().beforeEnterFromPlan) await UI().beforeEnterFromPlan(part.stop);
+      alive(token);
       await h.enterTour(part.stop);
       await untilFree(token);
       if (part.arrive) W().face(part.arrive[0], part.arrive[1]);
@@ -406,210 +422,76 @@
   };
 
   /* ---------- Running the guide ---------- */
+  /* The new interface (2026-12-17, owner's UI boards PDF): the guide is the player. ui.js draws its controls and asks
+     for what happens through window.SiteGuide; the guide tells it what is going on with 'guide' events. */
+  const emit = (type, detail = {}) => window.dispatchEvent(new CustomEvent('guide', { detail: { type, ...detail } }));
+  const UI = () => window.SiteUIHooks || {};
   let current = -1;
   let single = false;
-  const runFrom = async (index, { continuing = false, one = false } = {}) => {
+  let looking = 0;
+  let resuming = null;
+  let pausedView = null;
+  let ended = false;
+  /* fromStep: carry on from that sentence of the first part; keepView: the visitor's own view is kept on arrival (a return
+     to where they left the tour, owner's PDF boards 7 and 12). */
+  const runFrom = async (index, { continuing = false, one = false, fromStep = 0, keepView = false } = {}) => {
     run += 1;
     const token = run;
     hush();
     paused = false;
+    resuming = null;
+    if (W()) W().paused = false;
     single = one;
+    ended = false;
     lock(true);
-    controls.sync();
+    sync();
     try {
       for (let i = index; i < PARTS.length; i += 1) {
         current = i;
-        controls.sync();
+        emit('part', { index: i, part: PARTS[i] });
+        sync();
         const part = PARTS[i];
-        if (i === index && !continuing) await placeAt(token, part);
+        if (i === index && !continuing) await placeAt(token, part, keepView);
         else await walkTo(token, part, PARTS[i - 1]);
-        await playPart(token, part);
-        if (one) {
-          finish(token);
-          if (i + 1 < PARTS.length) offerContinue(i + 1, part);
-          return;
-        }
+        emit('arrived', { index: i, part });
+        await playPart(token, part, i === index ? Math.max(0, Math.min(part.steps.length - 1, fromStep | 0)) : 0);
+        emit('part-done', { index: i, part });
+        if (one) { finish(token); return; }
       }
-      finish(token);
+      finish(token, true);
     } catch (error) {
       if (error !== STOP) { console.warn(error); finish(token); }
     }
   };
-  const finish = (token) => {
+  const finish = (token, natural = false) => {
     if (token !== run) return;
     run += 1;
     hush();
+    const last = current;
     current = -1;
     paused = false;
+    if (W()) W().paused = false;
     lock(false);
-    controls.sync();
+    sync();
     const h = H();
     if (h) h.closeStill();
-  };
-  /* The whole guided tour, chosen at the orbit: "Come with me", the flight into the ground floor, then every part. */
-  const startGuided = async () => {
-    run += 1;
-    const token = run;
-    paused = false;
-    single = false;
-    lock(true);
-    current = 0;
-    controls.sync();
-    try {
-      await untilFree(token);
-      const h = H();
-      await Promise.all([say(token, '03_ground_floor_intro.mp3'), (async () => { await sleep(token, 600); await h.enterFloor(0); })()]);
-      await untilFree(token);
-      if (token !== run) return;
-      runFrom(0, { continuing: true });
-    } catch (error) {
-      if (error !== STOP) { console.warn(error); finish(token); }
-    }
+    if (natural) { ended = true; emit('end', { index: last }); }
   };
 
-  /* ---------- No steering while it plays: a clear layer over the site takes every press and wheel; only the guide's own
-     controls (and Space, the arrows and Esc for them) answer. ---------- */
-  const layer = Object.assign(document.createElement('div'), { className: 'guide-lock', hidden: true });
-  ['pointerdown', 'pointerup', 'click', 'dblclick', 'wheel', 'contextmenu'].forEach((type) => layer.addEventListener(type, (event) => { event.preventDefault(); event.stopPropagation(); }, { passive: false }));
-  document.body.append(layer);
+  /* No layer over the site any more: the visitor may drag at any time (that pauses the guide, ui.js). */
   let locked = false;
   const lock = (on) => {
     locked = on;
-    layer.hidden = !on;
     document.documentElement.classList.toggle('guide-on', on);
-    if (window.dragHint && window.dragHint.hold) window.dragHint.hold(on);
   };
-  window.addEventListener('keydown', (event) => {
-    if (!locked) return;
-    event.stopImmediatePropagation();
-    event.preventDefault();
-    if (event.key === ' ') controls.pause();
-    else if (event.key === 'Escape') controls.end();
-    else if (event.key === 'ArrowRight') controls.step(1);
-    else if (event.key === 'ArrowLeft') controls.step(-1);
-  }, true);
-  window.addEventListener('wheel', (event) => { if (locked) { event.stopImmediatePropagation(); } }, { capture: true, passive: true });
+  const sync = () => emit('state', { index: current, paused, running: current >= 0 });
 
-  /* ---------- The guide's controls: previous part, pause, next part, end ---------- */
-  const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const ICONS = {
-    prev: icon('<path d="M18 6 10 12l8 6z"/><path d="M6 6v12"/>'),
-    next: icon('<path d="M6 6l8 6-8 6z"/><path d="M18 6v12"/>'),
-    pause: icon('<path d="M9 6v12M15 6v12"/>'),
-    play: icon('<path d="M8 5.5v13l11-6.5z"/>'),
-    end: icon('<path d="M6 6l12 12M18 6 6 18"/>'),
-  };
-  const bar = Object.assign(document.createElement('div'), { className: 'guide-bar', hidden: true });
-  const mk = (cls, svg) => { const b = Object.assign(document.createElement('button'), { type: 'button', className: `guide-btn ${cls}` }); b.innerHTML = svg; bar.append(b); return b; };
-  const bPrev = mk('is-prev', ICONS.prev);
-  const bPause = mk('is-pause', ICONS.pause);
-  const bNext = mk('is-next', ICONS.next);
-  const bEnd = mk('is-end', ICONS.end);
-  document.body.append(bar);
-  const controls = {
-    sync() {
-      const on = run > 0 && current >= 0 && (locked || single);
-      bar.hidden = !on;
-      bPause.innerHTML = paused ? ICONS.play : ICONS.pause;
-      const t = ar()
-        ? { prev: 'الجزء السابق', next: 'الجزء التالي', pause: paused ? 'استئناف' : 'إيقاف مؤقت', end: 'إنهاء الجولة' }
-        : { prev: 'Previous part', next: 'Next part', pause: paused ? 'Resume' : 'Pause', end: 'End guide' };
-      bPrev.title = t.prev; bNext.title = t.next; bPause.title = t.pause; bEnd.title = t.end;
-      bPrev.disabled = current <= 0;
-      bNext.disabled = current < 0 || current >= PARTS.length - 1;
-    },
-    pause() {
-      if (current < 0) return;
-      paused = !paused;
-      if (paused && speaking) speaking.pause();
-      controls.sync();
-    },
-    step(by) {
-      if (current < 0) return;
-      const to = Math.max(0, Math.min(PARTS.length - 1, current + by));
-      if (to === current && by > 0) return;
-      runFrom(to, { one: single });
-    },
-    end() {
-      if (current < 0 && !locked) return;
-      finish(run);
-    },
-  };
-  [bPrev, bPause, bNext, bEnd].forEach((b) => b.addEventListener('pointerdown', (event) => event.stopPropagation()));
-  bPrev.addEventListener('click', () => controls.step(-1));
-  bNext.addEventListener('click', () => controls.step(1));
-  bPause.addEventListener('click', () => controls.pause());
-  bEnd.addEventListener('click', () => controls.end());
-
-  /* ---------- Figures on screen while he says them (owner 12-11: "when he mentions the area show it on the screen";
-     12-12: the chips on the side "seem forced, keep it well integrated with him and the house"). One figure at a time,
-     like a caption of his words, centred low over the house in the site's title style: the number, the gold star line,
-     what it is. Fact text is "value|label" ("|label" for a title alone). ---------- */
-  const factBox = Object.assign(document.createElement('div'), { className: 'guide-facts' });
-  document.body.append(factBox);
-  const showFact = (fact, onPlan = false) => {
+  /* ---------- Figures he names: handed to the interface's caption ---------- */
+  const showFact = (fact) => {
     const [value, label] = (ar() ? fact.ar : fact.en).split('|');
-    /* The last figure fades out first; the next comes in once it is gone, so two never show together (owner 12-12). */
-    const before = [...factBox.children].filter((old) => !old.classList.contains('is-out'));
-    before.forEach((old) => { old.classList.add('is-out'); setTimeout(() => old.remove(), 400); });
-    factBox.classList.toggle('is-plan', onPlan); /* on a plan: at the top, clear of the rooms */
-    const item = Object.assign(document.createElement('div'), { className: 'guide-fact' });
-    if (before.length || factBox.querySelector('.is-out')) item.style.animationDelay = '0.3s';
-    if (value) item.append(Object.assign(document.createElement('b'), { textContent: value }));
-    item.append(Object.assign(document.createElement('span'), { textContent: label || '' }));
-    factBox.append(item);
+    emit('fact', { value: value || '', label: label || '', text: [label, value].filter(Boolean).join(' ') });
   };
-  const clearFacts = () => {
-    [...factBox.children].forEach((item) => { item.classList.add('is-out'); setTimeout(() => item.remove(), 400); });
-    floorTags([]);
-  };
-  /* The floors' names pinned to the house as they light ("two floors and a roof annex"): a gold dot on each floor's
-     front corner (where the hover tip points) and a fine line out to its name; they follow the orbit as it turns. */
-  const FLOOR_NAMES = [{ en: 'Ground floor', ar: 'الدور الأرضي' }, { en: 'First floor', ar: 'الدور الأول' }, { en: 'Roof annex', ar: 'الملحق العلوي' }];
-  const tagLayer = Object.assign(document.createElementNS('http://www.w3.org/2000/svg', 'svg'), {});
-  tagLayer.setAttribute('class', 'guide-floor-lines');
-  document.body.append(tagLayer);
-  const tags = new Map();
-  let tagLoop = 0;
-  const placeTags = () => {
-    const h = H();
-    tags.forEach((tag, level) => {
-      const spot = h && h.floorSpot ? h.floorSpot(level) : null;
-      tag.el.classList.toggle('is-off', !spot);
-      tag.line.style.opacity = spot ? '' : '0';
-      if (!spot) return;
-      const toLeft = false; /* always out to the right, as the hover tip */
-      const x2 = spot.x + (toLeft ? -70 : 70);
-      const y2 = spot.y - 26;
-      tag.line.setAttribute('points', `${spot.x},${spot.y} ${x2},${y2} ${x2 + (toLeft ? -16 : 16)},${y2}`);
-      tag.dot.setAttribute('cx', spot.x);
-      tag.dot.setAttribute('cy', spot.y);
-      tag.el.style.transform = `translate(${toLeft ? x2 - 22 : x2 + 22}px, ${y2}px) translate(${toLeft ? '-100%' : '0'}, -50%)`;
-    });
-    tagLoop = tags.size ? requestAnimationFrame(placeTags) : 0;
-  };
-  const floorTags = (levels) => {
-    tags.forEach((tag, level) => {
-      if (levels.includes(level)) return;
-      tags.delete(level);
-      tag.el.classList.add('is-out');
-      tag.g.style.opacity = '0';
-      setTimeout(() => { tag.el.remove(); tag.g.remove(); }, 600);
-    });
-    levels.forEach((level) => {
-      if (tags.has(level)) return;
-      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-      dot.setAttribute('r', '4');
-      g.append(line, dot);
-      tagLayer.append(g);
-      const el = Object.assign(document.createElement('div'), { className: 'guide-floor-tag', textContent: ar() ? FLOOR_NAMES[level].ar : FLOOR_NAMES[level].en });
-      document.body.append(el);
-      tags.set(level, { el, g, line, dot });
-    });
-    if (tags.size && !tagLoop) tagLoop = requestAnimationFrame(placeTags);
-  };
+  const clearFacts = () => emit('fact', { value: '', label: '', text: '' });
   const lightFloors = (levels) => { const h = H(); if (h && h.lightFloors) h.lightFloors(levels); };
   /* Runs a recording's cues, each at its time in the file: { fact }, { clearFacts }, { floors: [levels] }. */
   const runCues = async (token, file, cues) => {
@@ -618,107 +500,118 @@
       alive(token);
       if (cue.fact) showFact(cue.fact);
       if (cue.clearFacts) clearFacts();
-      if (cue.floors) { lightFloors(cue.floors); floorTags(cue.floors); }
+      if (cue.floors) lightFloors(cue.floors);
     }
   };
-  /* The welcome over the opening drop: each figure appears as he says it, and the floors light one after another on
+  /* The welcome, said over the 360° tour: each figure appears as he says it, and the floors light one after another on
      "two floors and a roof annex". Times are where the words start in 01_opening.mp3 (the owner's second recording). */
   const OPENING_CUES = [
     { t: 3.25, fact: { en: '300 m²|Plot', ar: '٣٠٠ م²|مساحة الأرض' } },
-    { t: 6.1, fact: { en: '~364 m²|Built area', ar: 'حوالي ٣٦٤ م²|مساحة البناء' } },
+    { t: 6.1, fact: { en: '~364 m²|Built area', ar: 'نحو ٣٦٤ م²|مساحة البناء' } },
     { t: 8.85, fact: { en: '4|Bedrooms', ar: '٤|غرف نوم' } },
     { t: 10.2, fact: { en: '8|Bathrooms', ar: '٨|دورات مياه' } },
-    /* No caption here: the floor names pinned to the house say it, and the caption sat under them (owner 12-12: "text still overlaps"). */
     { t: 11.81, clearFacts: true, floors: [0] },
     { t: 12.3, floors: [0, 1] },
     { t: 12.84, floors: [0, 1, 2] },
     { t: 14.45, fact: { en: '|Inner courtyard', ar: '|فناء داخلي' }, floors: [] },
     { t: 15.6, clearFacts: true },
   ];
-
-  /* ---------- The choice when the orbit starts ---------- */
-  const choice = Object.assign(document.createElement('div'), { className: 'guide-choice', hidden: true });
-  const cGuided = Object.assign(document.createElement('button'), { type: 'button', className: 'guide-pill is-main', textContent: 'Guided tour' });
-  const cAlone = Object.assign(document.createElement('button'), { type: 'button', className: 'guide-pill', textContent: 'Explore on my own' });
-  choice.append(cGuided, cAlone);
-  document.body.append(choice);
-  /* Once the choice is gone (picked, or the visitor moved on), its question is never asked: it cannot turn up late in
-     another room (2026-12-15, owner: "when I go into the entrance he says the options"). */
-  let asking = -1;
-  const hideChoice = () => { choice.hidden = true; if (asking === run) { run += 1; hush(); } asking = -1; };
-  cGuided.addEventListener('click', () => { hideChoice(); hush(); startGuided(); });
-  cAlone.addEventListener('click', () => { hideChoice(); hush(); });
-
-  /* ---------- Exploring alone: a Play guide button at each part's place, and Continue after a part ---------- */
-  const playBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'guide-pill guide-play', textContent: 'Play guide', hidden: true });
-  const contBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'guide-pill guide-continue is-main', textContent: 'Continue', hidden: true });
-  document.body.append(playBtn, contBtn);
-  [playBtn, contBtn].forEach((b) => b.addEventListener('pointerdown', (event) => event.stopPropagation()));
-  let continueTo = null;
-  const placeNow = () => {
-    const h = H();
-    if (!h) return null;
-    if (h.mode === 'floor') return `plan:${h.planLevel}`;
-    if (h.mode === 'show' && W() && W().room) return `stop:${W().room}`;
-    return null;
+  /* A line said on its own (the welcome, "come with me"), pausing with the guide. */
+  const sayAlone = async (file, cues = null) => {
+    run += 1;
+    const token = run;
+    paused = false;
+    try {
+      const jobs = [say(token, file)];
+      if (cues) jobs.push(runCues(token, file, cues));
+      await Promise.all(jobs);
+    } catch (error) { if (error !== STOP) console.warn(error); }
+    finally { if (token === run) { clearFacts(); lightFloors([]); } }
   };
-  const partHere = () => {
-    const h = H();
-    if (!h) return -1;
-    if (h.mode === 'floor') return PARTS.findIndex((p) => p.plan === h.planLevel);
-    if (h.mode === 'show' && W() && W().room) return partAt(W().room);
-    return -1;
-  };
-  const offerContinue = (next, part) => { continueTo = { next, at: part.plan !== undefined ? `plan:${part.plan}` : `stop:${part.stop}` }; };
-  playBtn.addEventListener('click', () => {
-    const i = partHere();
-    if (i < 0) return;
-    continueTo = null;
-    runFrom(i, { one: true });
-  });
-  contBtn.addEventListener('click', () => {
-    if (!continueTo) return;
-    const { next } = continueTo;
-    continueTo = null;
-    runFrom(next, { continuing: true });
-  });
-  setInterval(() => {
-    const h = H();
-    const idle = !!h && !h.busy && !(W() && W().busy) && current < 0 && !locked;
-    if (!choice.hidden && h && h.mode !== 'building') { hideChoice(); hush(); }
-    const still = document.getElementById('tour-still');
-    const free = idle && (!still || still.hidden) && choice.hidden;
-    if (continueTo && placeNow() !== continueTo.at) continueTo = null;
-    contBtn.hidden = !(free && continueTo);
-    playBtn.hidden = !(free && !continueTo && partHere() >= 0);
-    if (!bar.hidden && current < 0) controls.sync();
-  }, 200);
 
-  /* ---------- The opening and the orbit (app.js events) ---------- */
-  let openingToken = 0;
-  /* The recordings load with the page, so the welcome is ready the moment the opening starts. */
+  /* ---------- Pause and resume (owner's PDF, board 6): the camera, the voice and the progress stop together; the
+     visitor may look round; on resume the view goes back to the guide's way smoothly and carries on from the same
+     moment of the room, without starting it again. ---------- */
+  const pause = () => {
+    if (paused) return;
+    paused = true;
+    if (speaking) speaking.pause();
+    const w = W();
+    if (w) { w.paused = true; pausedView = H() && H().mode === 'show' ? w.view : null; }
+    sync();
+  };
+  const resume = async () => {
+    if (!paused || resuming) return resuming;
+    resuming = (async () => {
+      const w = W();
+      const h = H();
+      if (w) w.paused = false;
+      /* No turn of his under way to carry the view back: it is taken back to where it was when paused. */
+      if (w && pausedView && h && h.mode === 'show' && !looking) {
+        const v = w.view;
+        const off = Math.abs(((v.yaw - pausedView.yaw + 540) % 360) - 180) + Math.abs(v.pitch - pausedView.pitch);
+        if (off > 1.5) await w.look(pausedView.yaw, pausedView.pitch, Math.min(1.2, 0.6 + off / 120));
+      }
+      pausedView = null;
+      paused = false;
+      resuming = null;
+      sync();
+    })();
+    return resuming;
+  };
+
+  /* ---------- What the interface drives ---------- */
+  const levelOfPart = (part) => (part.plan !== undefined ? part.plan : (H() && H().levelOfStop ? H().levelOfStop(part.stop) : 0));
+  const partProgress = () => {
+    if (current < 0) return 0;
+    const part = PARTS[current];
+    const a = clockOf(part.file);
+    const start = part.steps[0].from;
+    const last = part.steps[part.steps.length - 1];
+    const end = last.to != null ? last.to : (a && Number.isFinite(a.duration) ? a.duration : (a && a.length) || start + 1);
+    const t = a ? a.currentTime : start;
+    return Math.max(0, Math.min(1, (t - start) / Math.max(0.1, end - start)));
+  };
+  window.SiteGuide = {
+    PARTS,
+    get index() { return current; },
+    get part() { return current >= 0 ? PARTS[current] : null; },
+    get paused() { return paused; },
+    get running() { return current >= 0; },
+    get ended() { return ended; },
+    get step() { return current >= 0 ? stepNow : 0; },
+    levelOf: levelOfPart,
+    /* The parts of one floor, in order (its plan first). */
+    floorParts: (level) => PARTS.map((p, i) => i).filter((i) => levelOfPart(PARTS[i]) === level),
+    firstOfFloor: (level, { skipPlan = false } = {}) => PARTS.findIndex((p) => levelOfPart(p) === level && (!skipPlan || p.plan === undefined)),
+    partOfStop: (stop) => partAt(stop),
+    start: (index, opts = {}) => { runFrom(index, opts); },
+    pause,
+    resume,
+    toggle: () => (paused ? resume() : pause()),
+    step(by) {
+      if (current < 0) return;
+      const to = Math.max(0, Math.min(PARTS.length - 1, current + by));
+      if (to === current) return;
+      runFrom(to, { continuing: by > 0 && Math.abs(by) === 1 && PARTS[current] && PARTS[to].from === PARTS[current].stop });
+    },
+    stop: () => finish(run),
+    progress: partProgress,
+    /* Progress through the floor the guide is on: parts done plus the share of this one. */
+    floorProgress() {
+      if (current < 0) return 0;
+      const list = window.SiteGuide.floorParts(levelOfPart(PARTS[current]));
+      const k = list.indexOf(current);
+      return k < 0 ? 0 : (k + partProgress()) / list.length;
+    },
+    welcome: () => sayAlone('01_opening.mp3', OPENING_CUES),
+    comeWithMe: () => sayAlone('03_ground_floor_intro.mp3'),
+    hush: () => { run += 1; hush(); },
+    preload: preloadVoices,
+    /* Mute: every voice player silenced (the music is sound.js's). */
+    set muted(on) { voices.forEach((a) => { if ('muted' in a) a.muted = !!on; }); if (player) player.muted = !!on; voiceMuted = !!on; },
+    get muted() { return voiceMuted; },
+  };
+  let voiceMuted = false;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', preloadVoices); else preloadVoices();
-  window.addEventListener('site-opening', () => {
-    preloadVoices();
-    openingToken = ++run;
-    say(openingToken, '01_opening.mp3').catch(() => {});
-    runCues(openingToken, '01_opening.mp3', OPENING_CUES).catch(() => {}).finally(() => { if (openingToken !== run) { clearFacts(); lightFloors([]); } });
-  });
-  window.addEventListener('site-orbit', async (event) => {
-    const skipped = event.detail && event.detail.skipped;
-    if (skipped && openingToken === run) { run += 1; hush(); }
-    else {
-      /* The welcome finishes before the question is asked. */
-      /* (Its own clock: on a phone the one shared player says it.) */
-      const a = () => clockOf('01_opening.mp3');
-      while (a() && !a().paused && !a().ended && openingToken === run) await frame();
-    }
-    preloadVoices();
-    const h = H();
-    if (h && h.mode !== 'building') return;
-    choice.hidden = false;
-    const token = ++run;
-    asking = token;
-    say(token, '02_orbit.mp3').catch(() => {});
-  });
 })();

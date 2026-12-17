@@ -1,0 +1,1490 @@
+/* The new interface (2026-12-17), built from the owner's "Wareef UI Boards" PDF: one guided player instead of the old
+   menus, cards and buttons (owner: "remove and forget all the ui currently built and make the things that you see in the
+   pdf"). The tour starts with one choice, the guide moves the visitor from scene to scene, and the visitor can take
+   control at any moment:
+     board 2   the descent with no controls, the front of the house held, one button: a tour round the villa,
+     board 3   the 360 tour (pause, resume on the same path), back at the front the preview starts by itself,
+     board 4   the floor's plan in a card (floor tabs, zoom, whole plan, the tour starts by itself), plan -> front door,
+     board 5   the guided rooms (floor picker, details, room name, caption, progress, next | pause | previous | plan),
+     board 6   pause or a drag hands the camera to the visitor; play takes it back to the guide's way, same moment,
+     board 7   the plan from a room: a dot and a view cone, "back to <room>" at the same angle; the floor list,
+     board 8   another floor: its plan first, its start, the camera goes down to it,
+     board 9   the end, a visit request, a welcome back on the next visit,
+     board 10  a computer: the same, with the details beside the scene and full screen,
+     board 12  the motion rules: saved places per floor, pause holds, failures keep the last picture, reduced motion.
+   The films, the stops and the voice are the site's own (app.js, walkthrough.js, guide.js); this file only draws the
+   controls and asks them for what happens (window.SiteGuideHooks, window.SiteGuide, window.Walkthrough). */
+(() => {
+  'use strict';
+  const root = document.getElementById('wx');
+  if (!root) return;
+  const html = document.documentElement;
+  const H = () => window.SiteGuideHooks || null;
+  const G = () => window.SiteGuide || null;
+  const W = () => window.Walkthrough || null;
+  const ar = () => html.lang !== 'en';
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const touch = !!(window.SiteTouch && window.SiteTouch.touch);
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
+  const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+  const DIGITS = '٠١٢٣٤٥٦٧٨٩';
+  /* Numbers in Arabic-Indic digits in Arabic (board 10: "٤ × ٤٫٢ م", "نحو ١٧ م²"). */
+  const num = (value) => (ar() ? String(value).replace(/\d/g, (d) => DIGITS[d]).replace(/\./g, '٫') : String(value));
+  const store = {
+    get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (error) { return null; } },
+    set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) { /* private window */ } },
+    drop(key) { try { localStorage.removeItem(key); } catch (error) { /* private window */ } },
+  };
+
+  /* ---------- Words (the boards' own, in Arabic; English beside them) ---------- */
+  const TEXT = {
+    brand: ['وريف', 'Wareef'],
+    loading: ['جاري تجهيز الجولة', 'Getting the tour ready'],
+    mute: ['بدون صوت', 'Mute'],
+    unmute: ['تشغيل الصوت', 'Sound on'],
+    lang: ['English', 'العربية'],
+    full: ['ملء الشاشة', 'Full screen'],
+    fullOff: ['إنهاء ملء الشاشة', 'Exit full screen'],
+    tour360: ['جولة حول الفيلا 360°', 'Tour around the villa 360°'],
+    hintPause: [touch ? 'اضغط هنا لإيقاف الحركة' : 'اضغط هنا لإيقاف الحركة', touch ? 'Tap here to stop the movement' : 'Click here to stop the movement'],
+    bar360: ['360°', '360°'],
+    barTurn: ['دوران', 'Turning'],
+    barStill: ['متوقف', 'Stopped'],
+    previewAuto: ['المعاينة تبدأ تلقائيا', 'The preview starts by itself'],
+    previewBtn: ['معاينة الدور الأرضي', 'Preview the ground floor'],
+    rising: ['ترتفع الكاميرا وينكشف الدور', 'The camera rises and the floor opens up'],
+    planAuto: ['الجولة تبدأ تلقائيا', 'The tour starts by itself'],
+    planTouched: ['توقف التشغيل أثناء التكبير', 'Paused while you look at the plan'],
+    planStart: ['بدء الجولة', 'Start the tour'],
+    startFloor: (level) => [`بدء جولة ${FLOORS[level][0]}`, `Start the ${FLOORS[level][2].toLowerCase()} tour`],
+    zoomIn: ['تكبير', 'Zoom in'],
+    zoomOut: ['تصغير', 'Zoom out'],
+    whole: ['كامل المخطط', 'Whole plan'],
+    planOf: (level) => [`مخطط ${FLOORS[level][1]}`, `${FLOORS[level][2]} plan`],
+    startDoor: ['نبدأ من باب الفيلا', 'We start at the front door'],
+    drag: [touch ? 'اسحب لتشوف المكان بنفسك' : 'اسحب لتشوف المكان بنفسك', touch ? 'Drag to look around yourself' : 'Drag to look around yourself'],
+    nextHint: ['انتقل للغرفة التالية', 'Go to the next room'],
+    pausedCaption: ['اضغط تشغيل لمتابعة الجولة', 'Press play to continue the tour'],
+    pausedPill: ['توقف مؤقت', 'Paused'],
+    plan: ['المخطط', 'Plan'],
+    next: ['الغرفة التالية', 'Next room'],
+    prev: ['الغرفة السابقة', 'Previous room'],
+    pause: ['إيقاف مؤقت', 'Pause'],
+    play: ['تشغيل', 'Play'],
+    floorPick: ['اختيار الدور', 'Choose a floor'],
+    details: ['تفاصيل المكان', 'Details'],
+    youAreIn: (room) => [`أنت في ${room}`, `You are in: ${room}`],
+    backTo: (room) => [`العودة إلى ${room}`, `Back to ${room}`],
+    startMark: ['البداية', 'Start'],
+    startFrom: (level) => [['البداية من باب الفيلا', 'البداية من أعلى الدرج', 'البداية من مجلس السطح'][level], ['Starts at the front door', 'Starts at the top of the stairs', 'Starts in the roof majlis'][level]],
+    lastHere: (room) => [`آخر مكان زرته: ${room}`, `Where you left off: ${room}`],
+    continueFrom: (room) => [`تابع من ${room}`, `Continue from ${room}`],
+    restartFloor: ['ابدأ هذا الدور من البداية', 'Start this floor from the beginning'],
+    dims: ['الأبعاد', 'Size'],
+    area: ['المساحة', 'Area'],
+    about: (n) => [`نحو ${n} م²`, `About ${n} m²`],
+    metres: (a, b) => [`${a} × ${b} م`, `${a} × ${b} m`],
+    finishes: ['التشطيبات', 'Finishes'],
+    locate: (room) => [`موقع ${room} في المخطط`, `Show ${room} on the plan`],
+    close: ['إغلاق', 'Close'],
+    endTitle: ['انتهت جولة وريف', 'That was the Wareef tour'],
+    endFacts: ['٤ غرف نوم · بناء نحو ٣٦٤ م²', '4 bedrooms · about 364 m² built'],
+    visitBtn: ['طلب زيارة ميدانية', 'Request a site visit'],
+    backToPlan: ['العودة للمخطط', 'Back to the plan'],
+    visitTitle: ['طلب زيارة', 'Request a visit'],
+    visitSub: ['نتواصل معك لتنسيق الموعد', 'We will contact you to arrange a time'],
+    name: ['الاسم', 'Name'],
+    phone: ['رقم الجوال', 'Mobile number'],
+    send: ['إرسال الطلب', 'Send request'],
+    cancel: ['إلغاء', 'Cancel'],
+    sending: ['جاري الإرسال…', 'Sending…'],
+    sent: ['وصل طلبك. سنتواصل معك لتنسيق الموعد.', 'Your request arrived. We will contact you to arrange a time.'],
+    failed: ['لم يصل الطلب. تأكد من الاتصال وحاول مرة أخرى.', 'The request did not go through. Check your connection and try again.'],
+    retry: ['إعادة المحاولة', 'Try again'],
+    needName: ['اكتب اسمك', 'Please enter your name'],
+    needPhone: ['اكتب رقم جوال صحيح', 'Please enter a valid mobile number'],
+    done: ['تم', 'Done'],
+    welcome: ['أهلا بعودتك', 'Welcome back'],
+    fromStart: ['شاهد الجولة من البداية', 'Watch the tour from the start'],
+    trouble: ['تعذر تحميل هذا المشهد', 'This scene could not load'],
+  };
+  /* [short Arabic, Arabic title, English] for each floor */
+  const FLOORS = [['الأرضي', 'الدور الأرضي', 'Ground floor'], ['الأول', 'الدور الأول', 'First floor'], ['الملحق', 'الملحق العلوي', 'Roof annex']];
+  const t = (key, ...args) => { const v = TEXT[key]; const pair = typeof v === 'function' ? v(...args) : v; return ar() ? pair[0] : pair[1]; };
+  const floorShort = (level) => (ar() ? FLOORS[level][0] : FLOORS[level][2].split(' ')[0]);
+  const floorTitle = (level) => (ar() ? FLOORS[level][1] : FLOORS[level][2]);
+  const ROOMS = {
+    outside: ['أمام الفيلا', 'In front of the villa'],
+    hall: ['المدخل الرئيسي', 'Main entrance'],
+    majlis: ['المجلس', 'Majlis'],
+    dining: ['غرفة الطعام', 'Dining room'],
+    courtyard: ['الفناء الداخلي', 'Inner courtyard'],
+    living: ['صالة العائلة', 'Family living'],
+    kitchen: ['المطبخ', 'Kitchen'],
+    garden: ['الحديقة الخلفية', 'Rear garden'],
+    sidepath: ['الممر الجانبي', 'Side path'],
+    upperhall: ['البهو العلوي', 'Upper hall'],
+    family: ['صالة العائلة العلوية', 'Family lounge'],
+    primary: ['الجناح الرئيسي', 'Primary suite'],
+    bed02: ['غرفة النوم ٢', 'Bedroom 2'],
+    bed03: ['غرفة النوم ٣', 'Bedroom 3'],
+    bed04: ['غرفة النوم ٤', 'Bedroom 4'],
+    roofmajlis: ['مجلس السطح', 'Roof majlis'],
+    roofterrace: ['التراس الأمامي', 'Front terrace'],
+    sideterrace: ['التراس الجانبي', 'Side terrace'],
+    serviceterrace: ['تراس الخدمة', 'Service terrace'],
+  };
+  const roomName = (key) => (ROOMS[key] ? ROOMS[key][ar() ? 0 : 1] : (key || ''));
+
+  /* ---------- Icons ---------- */
+  const ICON = {
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.4" y="5" width="3.7" height="14" rx="1.3" fill="currentColor"/><rect x="13.9" y="5" width="3.7" height="14" rx="1.3" fill="currentColor"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 5.3v13.4c0 .8.9 1.3 1.6.9l10.4-6.7c.6-.4.6-1.3 0-1.7L9.8 4.4c-.7-.4-1.6.1-1.6.9z" fill="currentColor"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 5.6v12.8c0 .8.9 1.2 1.5.8l8.6-6.4c.5-.4.5-1.2 0-1.6L7.1 4.8c-.6-.4-1.5 0-1.5.8z" fill="currentColor"/><rect x="16.9" y="5" width="2.5" height="14" rx="1.2" fill="currentColor"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 5.6v12.8c0 .8-.9 1.2-1.5.8l-8.6-6.4c-.5-.4-.5-1.2 0-1.6l8.6-6.4c.6-.4 1.5 0 1.5.8z" fill="currentColor"/><rect x="4.6" y="5" width="2.5" height="14" rx="1.2" fill="currentColor"/></svg>',
+    plan: '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="20" height="20" rx="1.6"/><path d="M3 12.5h7.5M10.5 3v6.5M16 12.5h7M16 12.5V23"/></svg>',
+    chevron: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>',
+    close: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg>',
+    plus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>',
+    minus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 10h12"/></svg>',
+    soundOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z" fill="currentColor"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.5 7.5 0 0 1 0 10.4"/></svg>',
+    soundOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.2L11.5 6v12l-4.3-3.5H4z" fill="currentColor"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg>',
+    full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  };
+
+  /* ---------- The pieces ---------- */
+  root.innerHTML = `
+    <div class="wx-load" data-el="load">
+      <div class="wx-load-brand"><b data-t="brand"></b><span>A28</span></div>
+      <div class="wx-load-track"><span class="wx-load-fill" data-el="loadFill"></span></div>
+      <p data-el="loadText" role="status" aria-live="polite"></p>
+    </div>
+    <div class="wx-fader" data-el="fader"></div>
+    <header class="wx-top" data-el="top">
+      <div class="wx-brand"><b data-t="brand"></b><span>A28</span></div>
+      <div class="wx-tools">
+        <button class="wx-pill" type="button" data-el="mute"></button>
+        <button class="wx-pill" type="button" data-el="lang"></button>
+        <button class="wx-pill" type="button" data-el="full" hidden></button>
+      </div>
+    </header>
+    <div class="wx-rise-title" data-el="riseTitle" aria-live="polite"></div>
+    <div class="wx-roomtop" data-el="roomTop">
+      <div class="wx-roomtop-row">
+        <button class="wx-pill wx-floorbtn" type="button" data-el="floorBtn" aria-haspopup="true" aria-expanded="false"><span data-el="floorBtnText"></span>${ICON.chevron}</button>
+        <div style="display:flex;gap:8px;align-items:center;pointer-events:auto">
+          <button class="wx-pill" type="button" data-el="full2" hidden></button>
+          <button class="wx-iconbtn" type="button" data-el="infoBtn">i</button>
+        </div>
+      </div>
+      <h1 class="wx-roomname" data-el="roomName" aria-live="polite"></h1>
+      <div class="wx-pausedpill" data-el="pausedPill" hidden></div>
+      <div class="wx-menu" data-el="menu" role="menu" hidden></div>
+    </div>
+    <div class="wx-bottom" data-el="bottom">
+      <div class="wx-caption" data-el="caption" role="status" aria-live="polite" hidden></div>
+      <div class="wx-progress" data-el="progress" aria-hidden="true"><i data-el="progFill"></i></div>
+      <div class="wx-bar wx-bar-orbit" data-el="barOrbit">
+        <span class="wx-bar-label" data-t="bar360" aria-hidden="true"></span>
+        <button class="wx-mid" type="button" data-el="midOrbit"></button>
+        <span class="wx-bar-label" data-el="orbitState" aria-hidden="true"></span>
+      </div>
+      <div class="wx-bar wx-bar-room" data-el="barRoom">
+        <button class="wx-planbtn" type="button" data-el="planBtn">${ICON.plan}<span data-t="plan"></span></button>
+        <span class="wx-sep" aria-hidden="true"></span>
+        <div class="wx-room-ctrls">
+          <button class="wx-step wx-flip" type="button" data-el="prevBtn">${ICON.prev}</button>
+          <button class="wx-mid" type="button" data-el="midRoom"></button>
+          <button class="wx-step wx-flip" type="button" data-el="nextBtn">${ICON.next}</button>
+        </div>
+      </div>
+      <button class="wx-cta wx-cta-360" type="button" data-el="cta" data-t="tour360"></button>
+      <div class="wx-preview" data-el="preview">
+        <p data-t="previewAuto"></p>
+        <div class="wx-preview-track" aria-hidden="true"><i data-el="previewFill"></i></div>
+        <button class="wx-cta" type="button" data-el="previewBtn" data-t="previewBtn"></button>
+      </div>
+    </div>
+    <div class="wx-hintline" data-el="hintLine"></div>
+    <section class="wx-plan" data-el="plan" aria-labelledby="wx-plan-label">
+      <h2 class="wx-sr" id="wx-plan-label" data-el="planLabel"></h2>
+      <div class="wx-plan-head" data-el="planHead"><div class="wx-tabs" role="tablist" data-el="tabs"></div></div>
+      <div class="wx-card" data-el="card"></div>
+      <div class="wx-hit" data-el="hit" aria-hidden="true"></div>
+      <svg class="wx-marks" data-el="marks" aria-hidden="true">
+        <path data-el="cone" fill="#f3dc93" fill-opacity="0.78" stroke="#ffe27a" stroke-width="1.2"></path>
+        <circle data-el="ring" r="15" fill="rgba(36,52,60,0.18)" stroke="#24343c" stroke-width="2.5"></circle>
+        <circle data-el="dot" r="8" fill="#24343c" stroke="#fff" stroke-width="3"></circle>
+      </svg>
+      <div class="wx-pill" data-el="markLabel" style="position:absolute;pointer-events:none;background:rgba(36,52,60,.9);min-height:32px;font-size:13px;padding:0 12px" hidden></div>
+      <div class="wx-card-ui" data-el="cardUi">
+        <div class="wx-here" data-el="here" hidden></div>
+        <button class="wx-whole" type="button" data-el="whole" data-t="whole"></button>
+        <div class="wx-zoom"><button type="button" data-el="zoomIn">${ICON.plus}</button><button type="button" data-el="zoomOut">${ICON.minus}</button></div>
+      </div>
+      <div class="wx-plan-foot" data-el="foot">
+        <h2 class="wx-sheet-title" data-el="footTitle"></h2>
+        <p class="wx-plan-note" data-el="footNote" role="status" aria-live="polite"></p>
+        <button class="wx-main" type="button" data-el="footMain"></button>
+        <button class="wx-text" type="button" data-el="footAlt" hidden></button>
+      </div>
+    </section>
+    <div data-el="layer"></div>
+    <div class="wx-trouble" data-el="trouble" hidden>
+      <p data-t="trouble"></p>
+      <div><button class="wx-retry" type="button" data-el="retry" data-t="retry"></button><button class="wx-retry" type="button" data-el="troublePlan" data-t="plan"></button></div>
+    </div>
+  `;
+  const $ = {};
+  root.querySelectorAll('[data-el]').forEach((node) => { $[node.dataset.el] = node; });
+
+  /* ---------- Language, sound, full screen ---------- */
+  const paint = () => {
+    root.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
+    $.lang.textContent = t('lang');
+    $.lang.lang = ar() ? 'en' : 'ar';
+    $.infoBtn.setAttribute('aria-label', t('details'));
+    $.floorBtn.setAttribute('aria-label', t('floorPick'));
+    $.prevBtn.setAttribute('aria-label', t('prev'));
+    $.nextBtn.setAttribute('aria-label', t('next'));
+    $.planBtn.setAttribute('aria-label', t('plan'));
+    $.zoomIn.setAttribute('aria-label', t('zoomIn'));
+    $.zoomOut.setAttribute('aria-label', t('zoomOut'));
+    $.tabs.setAttribute('aria-label', t('floorPick'));
+    paintSound();
+    paintFull();
+    paintTabs();
+    paintMid();
+    paintRoom();
+    if (screen === 'plan') renderFoot();
+    if (sheet && sheet.paint) sheet.paint();
+    if (detailsOpen) fillDetails();
+    $.loadText.textContent = `${t('loading')} ${num(Math.round((window.SiteLoadProgress || 0) * 100))}٪`.replace('٪', ar() ? '٪' : '%');
+  };
+  $.lang.addEventListener('click', () => switchLanguage());
+  const switchLanguage = () => {
+    if (window.siteLanguage) window.siteLanguage.set(ar() ? 'en' : 'ar');
+    paint();
+  };
+
+  const soundKey = 'site-sound';
+  const muted = () => { try { return localStorage.getItem(soundKey) === 'off'; } catch (error) { return false; } };
+  const paintSound = () => {
+    const off = muted();
+    $.mute.innerHTML = `${off ? ICON.soundOff : ICON.soundOn}<span>${off ? t('unmute') : t('mute')}</span>`;
+    $.mute.setAttribute('aria-pressed', String(off));
+  };
+  const applyMute = () => { if (G()) G().muted = muted(); };
+  $.mute.addEventListener('click', () => {
+    const toggle = document.getElementById('sound-toggle');
+    if (toggle) toggle.click();
+    else store.set(soundKey, muted() ? 'on' : 'off');
+    applyMute();
+    paintSound();
+  });
+
+  const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !touch;
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const paintFull = () => {
+    [$.full, $.full2].forEach((b) => {
+      b.hidden = !canFull;
+      b.innerHTML = `${ICON.full}<span>${isFull() ? t('fullOff') : t('full')}</span>`;
+    });
+  };
+  const toggleFull = () => {
+    if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+  };
+  $.full.addEventListener('click', toggleFull);
+  $.full2.addEventListener('click', toggleFull);
+  document.addEventListener('fullscreenchange', () => { paintFull(); relayout(); });
+
+  /* ---------- Screens ---------- */
+  let screen = 'loading';
+  const setScreen = (name) => {
+    if (screen === name) return;
+    screen = name;
+    root.dataset.screen = name;
+    html.classList.toggle('wx-plan-on', name === 'plan' || name === 'rise-plan');
+    if (name !== 'room') { closeMenu(); }
+    if (name !== 'room' && name !== 'orbit') clearCaption();
+    if (name === 'plan') { relayout(); renderFoot(); }
+    paintMid();
+    paintRoom();
+  };
+  root.dataset.screen = 'loading';
+  const setBar = (on) => { root.dataset.bar = on ? 'on' : 'off'; };
+  setBar(true);
+
+  /* ---------- Caption and the hint's yellow line ---------- */
+  let capTimer = 0;
+  let capKind = '';
+  let capTarget = null;
+  const clearCaption = (kind = null) => {
+    if (kind && capKind !== kind) return;
+    clearTimeout(capTimer);
+    capKind = '';
+    $.caption.hidden = true;
+    $.hintLine.classList.remove('is-on');
+    if (capTarget) capTarget.classList.remove('is-call');
+    capTarget = null;
+    paintMid();
+  };
+  /* kind: hint | fact | paused | rise | intro; a fact is never covered by a hint. */
+  const caption = (htmlText, { ms = 0, kind = 'hint', target = null } = {}) => {
+    if (kind === 'hint' && capKind === 'fact') return;
+    clearTimeout(capTimer);
+    if (capTarget && capTarget !== target) capTarget.classList.remove('is-call');
+    capKind = kind;
+    capTarget = target;
+    $.caption.innerHTML = htmlText;
+    $.caption.hidden = false;
+    if (target) { target.classList.add('is-call'); requestAnimationFrame(placeLine); } else $.hintLine.classList.remove('is-on');
+    if (ms) capTimer = setTimeout(() => clearCaption(kind), ms);
+    paintMid();
+  };
+  const placeLine = () => {
+    if (!capTarget || $.caption.hidden) { $.hintLine.classList.remove('is-on'); return; }
+    const a = $.caption.getBoundingClientRect();
+    const b = capTarget.getBoundingClientRect();
+    if (!a.width || !b.width) { $.hintLine.classList.remove('is-on'); return; }
+    const x1 = a.left + a.width / 2 + (b.left + b.width / 2 - (a.left + a.width / 2)) * 0.35;
+    const y1 = a.bottom;
+    const x2 = b.left + b.width / 2;
+    const y2 = b.top + 4;
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const angle = Math.atan2(x1 - x2, y2 - y1);
+    Object.assign($.hintLine.style, { left: `${x1 - 1}px`, top: `${y1}px`, height: `${len}px`, transform: `rotate(${angle}rad)` });
+    $.hintLine.classList.add('is-on');
+  };
+
+  /* ---------- Loading ---------- */
+  $.load.style.backgroundImage = 'url("ui/opening-first.jpg")';
+  const paintLoad = () => {
+    const p = clamp(window.SiteLoadProgress || 0, 0, 1);
+    $.loadFill.style.width = `${Math.round(p * 100)}%`;
+    $.loadText.textContent = ar() ? `${t('loading')} ${num(Math.round(p * 100))}٪` : `${t('loading')} ${Math.round(p * 100)}%`;
+  };
+  window.addEventListener('site-load', paintLoad);
+
+  /* ---------- Where the visitor is, kept for later (board 7: room, view, the guide's moment; board 12: per floor) ---------- */
+  const savedPos = {};
+  const snapshot = () => {
+    const w = W();
+    const g = G();
+    const h = H();
+    if (!w || !w.room || !h) return null;
+    const part = g && g.running ? g.index : (g ? g.partOfStop(w.room) : -1);
+    return { stop: w.room, view: w.view, part, step: g && g.running ? g.step : 0, level: h.levelOfStop(w.room), wasPaused: !!(g && g.running && g.paused), at: Date.now() };
+  };
+  const remember = () => {
+    const s = snapshot();
+    if (!s || s.level == null) return;
+    savedPos[s.level] = s;
+    store.set('wareef-last', { ...s, ended: false });
+  };
+  window.addEventListener('pagehide', () => { if (screen === 'room') remember(); });
+
+  /* ---------- The control bar's middle button ---------- */
+  const orbitPaused = () => {
+    const h = H();
+    if (!h) return false;
+    if (stillsTour.on) return stillsTour.paused;
+    if (h.opening.rising) return !!openingHeld;
+    return !!(h.orbitTour.on && h.orbitTour.paused);
+  };
+  const roomPaused = () => { const g = G(); return !g || !g.running || g.paused; };
+  const paintMid = () => {
+    const pausedO = orbitPaused();
+    $.midOrbit.innerHTML = pausedO ? ICON.play : ICON.pause;
+    $.midOrbit.setAttribute('aria-label', pausedO ? t('play') : t('pause'));
+    $.midOrbit.classList.toggle('is-call', capTarget === $.midOrbit || (pausedO && capKind === 'paused'));
+    $.orbitState.textContent = pausedO ? t('barStill') : t('barTurn');
+    const pausedR = roomPaused();
+    $.midRoom.innerHTML = pausedR ? ICON.play : ICON.pause;
+    $.midRoom.setAttribute('aria-label', pausedR ? t('play') : t('pause'));
+    $.midRoom.classList.toggle('is-call', capTarget === $.midRoom || (pausedR && capKind === 'paused'));
+    $.pausedPill.hidden = !(screen === 'room' && pausedR && capKind !== 'paused' && G() && G().running);
+    $.pausedPill.textContent = t('pausedPill');
+  };
+  window.addEventListener('guide', (event) => {
+    const d = event.detail || {};
+    if (d.type === 'state') paintMid();
+    if (d.type === 'fact') {
+      if (d.text) caption(d.value ? `<b>${d.value}</b> ${d.label}` : d.label, { kind: 'fact' });
+      else clearCaption('fact');
+    }
+    if (d.type === 'part') onPart(d.index, d.part);
+    if (d.type === 'arrived') onArrived(d.index, d.part);
+    if (d.type === 'part-done') onPartDone(d.index, d.part);
+    if (d.type === 'end') showEnd();
+  });
+
+  /* ---------- Start: loading, the descent, the front of the house ---------- */
+  let started = false;
+  const begin = async () => {
+    if (started) return;
+    started = true;
+    applyMute();
+    paintLoad();
+    const h = H();
+    const last = store.get('wareef-last');
+    const fresh = last && last.stop && !last.ended && Date.now() - (last.at || 0) < 30 * 864e5 && ROOMS[last.stop];
+    if (fresh || reduce) {
+      await h.opening.toFacade({ instant: true });
+      setScreen('facade');
+      afterFacade();
+      if (fresh) welcomeBack(last);
+      return;
+    }
+    setScreen('descent');
+    const ok = await h.opening.toFacade();
+    if (!ok) { await h.opening.skip(); setScreen('facade'); afterFacade(); return; }
+    setScreen('facade');
+    afterFacade();
+  };
+  const afterFacade = () => {
+    const h = H();
+    setTimeout(() => { try { h.keepRest(); } catch (error) { /* loading later is fine */ } }, 600);
+    if (!touch) setTimeout(() => { if (screen === 'facade' && !sheet) $.cta.focus({ preventScroll: true }); }, 400);
+  };
+  if (window.SiteReady) begin(); else window.addEventListener('site-ready', begin, { once: true });
+
+  /* ---------- The 360 tour round the villa (boards 2 and 3) ---------- */
+  let openingHeld = false;
+  const stillsTour = { on: false, paused: false, progress: 0 };
+  let hintedPause = false;
+  const unlockAll = () => {
+    const h = H();
+    try { if (window.Sound && Sound.unlock) Sound.unlock(); } catch (error) { /* no sound card */ }
+    try { if (h && h.unlockFilms) h.unlockFilms(); } catch (error) { /* films play anyway */ }
+  };
+  $.cta.addEventListener('click', () => start360());
+  const start360 = async () => {
+    if (screen !== 'facade') return;
+    unlockAll();
+    applyMute();
+    setScreen('orbit');
+    setBar(true);
+    const h = H();
+    const g = G();
+    if (g) g.welcome();
+    if (!hintedPause) {
+      hintedPause = true;
+      setTimeout(() => { if (screen === 'orbit' && !orbitPaused()) caption(t('hintPause'), { ms: 4200, kind: 'hint', target: $.midOrbit }); }, 700);
+    }
+    if (reduce) { await runStills(); return; }
+    await h.opening.rise();
+    if (screen !== 'orbit') return;
+    h.orbitTour.start(1.5);
+    if (openingHeld) h.orbitTour.pause(true);
+    openingHeld = false;
+  };
+  /* Reduced motion (board 12): still views round the house, each faded in, instead of the long turn. */
+  const runStills = async () => {
+    const h = H();
+    stillsTour.on = true;
+    await h.opening.skip();
+    const angles = [5.4, 14, 22.5, 31, 39.5, 48];
+    for (let i = 0; i < angles.length; i += 1) {
+      while (stillsTour.paused) await wait(120);
+      if (screen !== 'orbit') { stillsTour.on = false; return; }
+      $.fader.classList.add('is-on');
+      await wait(260);
+      h.orbitTour.showAngle(angles[i]);
+      await wait(200);
+      $.fader.classList.remove('is-on');
+      stillsTour.progress = (i + 1) / (angles.length + 1);
+      await wait(2600);
+    }
+    $.fader.classList.add('is-on');
+    await wait(260);
+    h.orbitTour.showAngle(0);
+    await wait(200);
+    $.fader.classList.remove('is-on');
+    stillsTour.on = false;
+    stillsTour.progress = 1;
+    showPreview();
+  };
+  const toggleOrbit = () => {
+    const h = H();
+    const g = G();
+    const pause = !orbitPaused();
+    if (stillsTour.on) stillsTour.paused = pause;
+    else if (h.opening.rising) { openingHeld = pause; h.opening.pause(pause); }
+    else if (h.orbitTour.on) h.orbitTour.pause(pause);
+    else return;
+    if (g) { if (pause) g.pause(); else g.resume(); }
+    if (pause) caption(t('pausedCaption'), { ms: 4000, kind: 'paused', target: $.midOrbit });
+    else clearCaption('paused');
+    if (capKind === 'hint' && capTarget === $.midOrbit) clearCaption('hint');
+    paintMid();
+  };
+  $.midOrbit.addEventListener('click', toggleOrbit);
+  window.addEventListener('orbit-drag', () => {
+    if (screen !== 'orbit') return;
+    const g = G();
+    if (g && !g.paused) g.pause();
+    if (capKind !== 'paused') caption(t('pausedCaption'), { ms: 4000, kind: 'paused', target: $.midOrbit });
+    paintMid();
+  });
+  window.addEventListener('site-orbit-done', () => { if (screen === 'orbit') showPreview(); });
+
+  /* Back at the front: the ground floor preview starts by itself (board 3). */
+  let previewTimer = 0;
+  const PREVIEW_MS = 6000;
+  const showPreview = () => {
+    setScreen('preview');
+    const t0 = performance.now();
+    cancelAnimationFrame(previewTimer);
+    const step = () => {
+      if (screen !== 'preview') return;
+      const k = (performance.now() - t0) / PREVIEW_MS;
+      $.previewFill.style.width = `${Math.min(100, k * 100)}%`;
+      if (k >= 1) { goGround(); return; }
+      previewTimer = requestAnimationFrame(step);
+    };
+    previewTimer = requestAnimationFrame(step);
+    if (!touch) setTimeout(() => { if (screen === 'preview') $.previewBtn.focus({ preventScroll: true }); }, 200);
+  };
+  $.previewBtn.addEventListener('click', () => { unlockAll(); goGround(); });
+
+  /* The camera rises over the ground floor and the plan settles into its card (boards 3 and 4). */
+  let rising = false;
+  const goGround = async () => {
+    if (rising || screen === 'rise' || screen === 'plan') return;
+    rising = true;
+    cancelAnimationFrame(previewTimer);
+    const h = H();
+    const g = G();
+    h.orbitTour.stop();
+    setScreen('rise');
+    $.riseTitle.textContent = floorTitle(0);
+    setBar(false);
+    caption(t('rising'), { kind: 'rise' });
+    planCtx = { reason: 'guide', level: 0, touched: false, back: null };
+    userPlan = true;
+    const box = relayout(true);
+    pv = makeView(0, box);
+    pv.mix = 0;
+    applyPlan();
+    const line = g ? g.comeWithMe() : null;
+    for (let i = 0; i < 40 && (h.busy || h.mode !== 'building'); i += 1) await wait(100);
+    await h.enterFloor(0);
+    userPlan = false;
+    if (h.mode !== 'floor') { rising = false; setBar(true); clearCaption('rise'); return; }
+    clearCaption('rise');
+    setScreen('plan');
+    setBar(true);
+    await tweenView({ mix: 1 }, reduce ? 0 : 950, easeInOut);
+    rising = false;
+    if (line) await Promise.race([line, wait(3500)]);
+    if (screen === 'plan' && planCtx.reason === 'guide' && !planCtx.touched && g && !g.running) g.start(0);
+  };
+
+  /* ---------- The plan card (boards 4, 7, 8) ---------- */
+  let pv = null;
+  let planCtx = { reason: 'guide', level: 0, touched: false, back: null };
+  let userPlan = false;
+  let switching = false;
+  let focusStop = null;
+  const planSize = () => (H() && H().planImageSize ? H().planImageSize() : { w: 1600, h: 900 });
+  const boundsCache = {};
+  const boundsOf = (level) => {
+    if (boundsCache[level]) return boundsCache[level];
+    const plans = H() && H().plans;
+    const f = plans && plans.floors.find((x) => x.level === level);
+    let x0 = 1; let y0 = 1; let x1 = 0; let y1 = 0;
+    ((f && f.rooms) || []).forEach((room) => (room.outline || []).forEach(([u, v]) => { x0 = Math.min(x0, u); y0 = Math.min(y0, v); x1 = Math.max(x1, u); y1 = Math.max(y1, v); }));
+    if (x1 <= x0 || y1 <= y0) { x0 = 0; y0 = 0; x1 = 1; y1 = 1; }
+    const px = 0.012;
+    const py = 0.02;
+    boundsCache[level] = { x0: Math.max(0, x0 - px), y0: Math.max(0, y0 - py), x1: Math.min(1, x1 + px), y1: Math.min(1, y1 + py) };
+    return boundsCache[level];
+  };
+  const stageRect = () => { const s = document.getElementById('stage'); return s ? s.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight }; };
+  /* The card's box on the screen, the tabs above it and the buttons below (beside it on a short wide screen). */
+  let cardBox = null;
+  let sideLayout = false;
+  let planRot = 0;
+  const relayout = (force = false) => {
+    if (screen !== 'plan' && screen !== 'rise' && !force) return cardBox;
+    const vw = innerWidth;
+    const vh = innerHeight;
+    const cs = getComputedStyle(root);
+    const safeT = parseFloat(cs.getPropertyValue('--safe-t')) || 0;
+    const safeB = parseFloat(cs.getPropertyValue('--safe-b')) || 0;
+    const safeL = parseFloat(cs.getPropertyValue('--safe-l')) || 0;
+    const safeR = parseFloat(cs.getPropertyValue('--safe-r')) || 0;
+    sideLayout = vw >= vh * 1.3 && vh < 620;
+    const gap = sideLayout ? 12 : 14;
+    let box;
+    const head = $.planHead;
+    const foot = $.foot;
+    if (sideLayout) {
+      const colW = Math.min(320, Math.max(250, vw * 0.3));
+      const start = ar() ? vw - safeR - 12 - colW : safeL + 12;
+      Object.assign(head.style, { left: `${start}px`, right: 'auto', width: `${colW}px`, insetInline: 'auto' });
+      Object.assign(foot.style, { left: `${start}px`, right: 'auto', width: `${colW}px`, insetInline: 'auto', bottom: '0px' });
+      const x = ar() ? safeL + 12 : start + colW + 12;
+      box = { x, y: safeT + 12, w: vw - colW - safeL - safeR - 36, h: vh - safeT - safeB - 24 };
+    } else {
+      ['left', 'right', 'width', 'insetInline', 'bottom'].forEach((k) => { head.style[k] = ''; foot.style[k] = ''; });
+      const top = head.getBoundingClientRect().bottom + gap;
+      const footH = foot.getBoundingClientRect().height || 120;
+      const bottom = vh - footH - gap;
+      const maxW = Math.min(vw - safeL - safeR - 24, 1400);
+      const w = maxW;
+      box = { x: (vw - w) / 2, y: top, w, h: Math.max(120, bottom - top) };
+    }
+    box.r = 28;
+    cardBox = box;
+    [$.card, $.hit, $.cardUi].forEach((node) => Object.assign(node.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }));
+    /* The plan turned upright when that shows it larger (a screen held upright). */
+    const b = boundsOf(0);
+    const S = planSize();
+    const bw = (b.x1 - b.x0) * S.w;
+    const bh = (b.y1 - b.y0) * S.h;
+    const flat = Math.min(box.w / bw, box.h / bh);
+    const turned = Math.min(box.w / bh, box.h / bw);
+    planRot = turned > flat * 1.08 ? Math.PI / 2 : 0;
+    if (pv) {
+      const st = stageRect();
+      pv.box = { x: box.x - st.left, y: box.y - st.top, w: box.w, h: box.h, r: box.r };
+      pv.rot = planRot;
+      clampPan(pv);
+      applyPlan();
+    }
+    $.marks.style.clipPath = `inset(${box.y}px ${vw - box.x - box.w}px ${vh - box.y - box.h}px ${box.x}px round ${box.r}px)`;
+    return box;
+  };
+  const makeView = (level, box = cardBox || relayout(true)) => {
+    const st = stageRect();
+    return { level, box: { x: box.x - st.left, y: box.y - st.top, w: box.w, h: box.h, r: box.r || 28 }, bounds: { ...boundsOf(level) }, zoom: 1, panX: 0, panY: 0, mix: 1, rot: planRot };
+  };
+  const applyPlan = () => { const h = H(); if (h && pv) h.setPlanView({ ...pv, box: { ...pv.box }, bounds: { ...pv.bounds } }); };
+  /* The engine's own placing (app.js cardPlanPlace), repeated here to aim the zoom. */
+  const placeOf = (v) => {
+    const S = planSize();
+    const b = v.bounds;
+    const bw = (b.x1 - b.x0) * S.w;
+    const bh = (b.y1 - b.y0) * S.h;
+    const rot = v.rot || 0;
+    const quarter = Math.abs(Math.sin(rot)) > 0.5;
+    const fit = quarter ? Math.min(v.box.w / bh, v.box.h / bw) : Math.min(v.box.w / bw, v.box.h / bh);
+    const scale = fit * (v.zoom || 1);
+    const w = S.w * scale;
+    const h = S.h * scale;
+    const cx = v.box.x + v.box.w / 2 + (v.panX || 0);
+    const cy = v.box.y + v.box.h / 2 + (v.panY || 0);
+    const dx = ((b.x0 + b.x1) / 2 - 0.5) * w;
+    const dy = ((b.y0 + b.y1) / 2 - 0.5) * h;
+    const c = Math.cos(rot);
+    const s = Math.sin(rot);
+    const mx = cx - (dx * c - dy * s);
+    const my = cy - (dx * s + dy * c);
+    return { x: mx - w / 2, y: my - h / 2, w, h, rot, scale, fit, ew: (quarter ? bh : bw) * scale, eh: (quarter ? bw : bh) * scale };
+  };
+  const uvToStage = (v, [u, p]) => {
+    const at = placeOf(v);
+    const x = at.x + u * at.w;
+    const y = at.y + p * at.h;
+    if (!at.rot) return [x, y];
+    const cx = at.x + at.w / 2;
+    const cy = at.y + at.h / 2;
+    const c = Math.cos(at.rot);
+    const s = Math.sin(at.rot);
+    return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c];
+  };
+  const ZOOM_MAX = 3.2;
+  const clampPan = (v) => {
+    v.zoom = clamp(v.zoom, 1, ZOOM_MAX);
+    const at = placeOf(v);
+    const mx = at.ew > v.box.w ? (at.ew - v.box.w) / 2 + 18 : 0;
+    const my = at.eh > v.box.h ? (at.eh - v.box.h) / 2 + 18 : 0;
+    v.panX = clamp(v.panX, -mx, mx);
+    v.panY = clamp(v.panY, -my, my);
+  };
+  /* Zoom about a point of the stage (a pinch's middle, the mouse, or the card's centre). */
+  const zoomAt = (v, factor, fx, fy) => {
+    const z0 = v.zoom;
+    const z1 = clamp(z0 * factor, 1, ZOOM_MAX);
+    const cx = v.box.x + v.box.w / 2;
+    const cy = v.box.y + v.box.h / 2;
+    const qx = fx - cx - v.panX;
+    const qy = fy - cy - v.panY;
+    v.panX = fx - cx - qx * (z1 / z0);
+    v.panY = fy - cy - qy * (z1 / z0);
+    v.zoom = z1;
+    clampPan(v);
+  };
+  /* A view that puts a plan point in the middle of the card at a zoom. */
+  const centredOn = (v, uv, zoom) => {
+    const probe = { ...v, zoom, panX: 0, panY: 0 };
+    const [x, y] = uvToStage(probe, uv);
+    probe.panX = v.box.x + v.box.w / 2 - x;
+    probe.panY = v.box.y + v.box.h / 2 - y;
+    clampPan(probe);
+    return probe;
+  };
+  let tweenId = 0;
+  const tweenView = (target, ms, ease = easeInOut) => new Promise((done) => {
+    if (!pv) { done(); return; }
+    const id = (tweenId += 1);
+    const from = { zoom: pv.zoom, panX: pv.panX, panY: pv.panY, mix: pv.mix == null ? 1 : pv.mix, bounds: { ...pv.bounds } };
+    const to = { zoom: target.zoom ?? from.zoom, panX: target.panX ?? from.panX, panY: target.panY ?? from.panY, mix: target.mix ?? from.mix, bounds: target.bounds || from.bounds };
+    if (!ms) { Object.assign(pv, to, { bounds: { ...to.bounds } }); applyPlan(); done(); return; }
+    const t0 = performance.now();
+    const step = () => {
+      if (id !== tweenId || !pv) { done(); return; }
+      const k = clamp((performance.now() - t0) / ms, 0, 1);
+      const e = ease(k);
+      pv.zoom = from.zoom + (to.zoom - from.zoom) * e;
+      pv.panX = from.panX + (to.panX - from.panX) * e;
+      pv.panY = from.panY + (to.panY - from.panY) * e;
+      pv.mix = from.mix + (to.mix - from.mix) * e;
+      ['x0', 'y0', 'x1', 'y1'].forEach((key) => { pv.bounds[key] = from.bounds[key] + (to.bounds[key] - from.bounds[key]) * e; });
+      applyPlan();
+      if (k < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+
+  /* World place of a stop on its floor's plan picture (fitted from content.js rooms against plans.json outlines). */
+  const PLAN_MAP = { 0: [0.03225, 0.5019, -0.0573, 0.5568], 1: [0.03692, 0.573, -0.0656, 0.5642], 2: [0.0398, 0.5384, -0.0708, 0.5694] };
+  const stopUV = (key) => {
+    const h = H();
+    const stop = h && h.tour && h.tour.rooms[key];
+    const level = h ? h.levelOfStop(key) : null;
+    if (!stop || level == null) return null;
+    const m = PLAN_MAP[level];
+    const [x, , z] = stop.eye || [0, 0, 0];
+    let uv = [m[0] * z + m[1], m[2] * x + m[3]];
+    if (!(uv[0] > 0.02 && uv[0] < 0.98 && uv[1] > 0.02 && uv[1] < 0.98)) {
+      const f = h.plans.floors.find((item) => item.level === level);
+      const room = f && f.rooms.find((r) => r.stop === key || (key === 'outside' && r.name === 'Parking Court'));
+      if (room && room.button) uv = room.button.slice();
+      else uv = [clamp(uv[0], 0.04, 0.96), clamp(uv[1], 0.04, 0.96)];
+    }
+    return { uv, level, m };
+  };
+  /* The dot and its view cone (board 7), or the start ring (board 8). */
+  const paintMarks = () => {
+    const h = H();
+    const show = screen === 'plan' && pv && h && h.mode === 'floor' && (pv.mix == null || pv.mix > 0.98);
+    if (!show) { $.marks.style.display = 'none'; $.markLabel.hidden = true; return; }
+    $.marks.style.display = '';
+    const level = h.planLevel;
+    const st = stageRect();
+    let dotKey = null;
+    let ringKey = null;
+    let label = '';
+    if (focusStop && h.levelOfStop(focusStop) === level) ringKey = focusStop;
+    else if (planCtx.back && planCtx.back.level === level && planCtx.reason === 'where') dotKey = planCtx.back.stop;
+    else {
+      const saved = savedPos[level];
+      const g = G();
+      const first = g ? g.PARTS[g.firstOfFloor(level, { skipPlan: true })] : null;
+      ringKey = saved ? saved.stop : first && first.stop;
+      label = saved ? roomName(saved.stop) : t('startMark');
+    }
+    const at = (key) => { const s = stopUV(key); if (!s) return null; const [x, y] = h.planToStage(s.uv); return { x: x + st.left, y: y + st.top, s }; };
+    if (dotKey) {
+      const p = at(dotKey);
+      if (!p) { $.marks.style.display = 'none'; return; }
+      const view = planCtx.back.view || { yaw: 0, fov: 62 };
+      const yaw = (view.yaw * Math.PI) / 180;
+      const { m } = p.s;
+      const ahead = [p.s.uv[0] + m[0] * Math.cos(yaw) * 2, p.s.uv[1] + m[2] * Math.sin(yaw) * 2];
+      const [ax, ay] = h.planToStage(ahead);
+      const dir = Math.atan2(ay + st.top - p.y, ax + st.left - p.x);
+      const aspect = planCtx.back.aspect || innerWidth / innerHeight;
+      const half = Math.min(1.1, Math.atan(Math.tan(((view.fov || 62) * Math.PI) / 360) * aspect));
+      const len = clamp(46 * Math.sqrt(pv.zoom || 1) + 26, 60, 120);
+      const a1 = dir - half;
+      const a2 = dir + half;
+      $.cone.setAttribute('d', `M${p.x},${p.y} L${p.x + Math.cos(a1) * len},${p.y + Math.sin(a1) * len} A${len},${len} 0 0 1 ${p.x + Math.cos(a2) * len},${p.y + Math.sin(a2) * len} Z`);
+      $.cone.style.display = '';
+      $.dot.setAttribute('cx', p.x); $.dot.setAttribute('cy', p.y); $.dot.style.display = '';
+      $.ring.style.display = 'none';
+      $.markLabel.hidden = true;
+    } else if (ringKey) {
+      const p = at(ringKey);
+      if (!p) { $.marks.style.display = 'none'; return; }
+      $.cone.style.display = 'none';
+      $.dot.setAttribute('cx', p.x); $.dot.setAttribute('cy', p.y); $.dot.style.display = '';
+      $.ring.setAttribute('cx', p.x); $.ring.setAttribute('cy', p.y); $.ring.style.display = '';
+      const showLabel = !!label && !focusStop;
+      $.markLabel.hidden = !showLabel;
+      if (showLabel) {
+        $.markLabel.textContent = label;
+        const r = $.markLabel.getBoundingClientRect();
+        const lx = clamp(p.x - r.width / 2, cardBox.x + 8, cardBox.x + cardBox.w - r.width - 8);
+        const ly = p.y - 22 - r.height < cardBox.y + 8 ? p.y + 22 : p.y - 22 - r.height;
+        Object.assign($.markLabel.style, { left: `${lx}px`, top: `${ly}px` });
+      }
+    } else {
+      $.marks.style.display = 'none';
+      $.markLabel.hidden = true;
+    }
+  };
+
+  /* Tabs */
+  const paintTabs = () => {
+    const h = H();
+    const level = h && h.planLevel != null ? h.planLevel : (pv ? pv.level : 0);
+    if (!$.tabs.children.length) {
+      [0, 1, 2].forEach((lv) => {
+        const b = Object.assign(document.createElement('button'), { type: 'button' });
+        b.setAttribute('role', 'tab');
+        b.dataset.level = lv;
+        b.addEventListener('click', () => pickTab(lv));
+        $.tabs.append(b);
+      });
+    }
+    [...$.tabs.children].forEach((b) => {
+      const lv = Number(b.dataset.level);
+      b.textContent = floorShort(lv);
+      b.setAttribute('aria-selected', String(lv === level));
+      b.tabIndex = lv === level ? 0 : -1;
+    });
+    $.planLabel.textContent = t('planOf', level);
+  };
+  $.tabs.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const h = H();
+    const by = (event.key === 'ArrowLeft') === ar() ? 1 : -1;
+    const level = clamp((h.planLevel || 0) + by, 0, 2);
+    pickTab(level).then(() => { const b = $.tabs.querySelector(`[data-level="${level}"]`); if (b) b.focus(); });
+    event.preventDefault();
+  });
+  const touchedPlan = () => {
+    if (planCtx.touched) return;
+    planCtx.touched = true;
+    const g = G();
+    if (planCtx.reason === 'guide' && g && g.running && !g.paused) g.pause();
+    renderFoot();
+  };
+  const pickTab = async (level) => {
+    const h = H();
+    if (!h || h.busy || switching || h.mode !== 'floor' || h.planLevel === level) return;
+    touchedPlan();
+    switching = true;
+    focusStop = null;
+    await tweenView({ zoom: 1, panX: 0, panY: 0 }, 250);
+    await h.switchFloor(level);
+    switching = false;
+    if (pv && pv.level !== h.planLevel) { pv.level = h.planLevel; await tweenView({ bounds: boundsOf(h.planLevel), zoom: 1, panX: 0, panY: 0 }, reduce ? 0 : 420); }
+    paintTabs();
+    renderFoot();
+  };
+  window.addEventListener('site-plan', (event) => {
+    const level = event.detail;
+    if (!['plan', 'rise', 'room'].includes(screen)) return;
+    if (!pv) { pv = makeView(level); applyPlan(); }
+    else if (pv.level !== level) {
+      if (switching) { pv.level = level; }
+      else { const keep = pv.mix; pv = makeView(level); pv.mix = keep == null ? 1 : keep; applyPlan(); }
+    }
+    if (!userPlan && !switching) planCtx = { reason: 'guide', level, touched: false, back: null };
+    paintTabs();
+    renderFoot();
+  });
+
+  /* Gestures on the card: drag pans, pinch and wheel zoom, all within the floor (board 4); the first stops the tour. */
+  const pointers = new Map();
+  let gesture = null;
+  const stagePoint = (event) => { const st = stageRect(); return [event.clientX - st.left, event.clientY - st.top]; };
+  $.hit.addEventListener('pointerdown', (event) => {
+    if (!pv || screen !== 'plan') return;
+    $.hit.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, stagePoint(event));
+    tweenId += 1;
+    gesture = { moved: false, start: stagePoint(event), pan: [pv.panX, pv.panY], pinch: null };
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      gesture.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: pv.zoom, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], pan: [pv.panX, pv.panY] };
+    }
+  });
+  $.hit.addEventListener('pointermove', (event) => {
+    if (!gesture || !pointers.has(event.pointerId) || !pv) return;
+    pointers.set(event.pointerId, stagePoint(event));
+    if (pointers.size >= 2 && gesture.pinch) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      pv.zoom = gesture.pinch.zoom;
+      pv.panX = gesture.pinch.pan[0] + (mid[0] - gesture.pinch.mid[0]);
+      pv.panY = gesture.pinch.pan[1] + (mid[1] - gesture.pinch.mid[1]);
+      zoomAt(pv, d / Math.max(10, gesture.pinch.d), mid[0], mid[1]);
+      gesture.moved = true;
+      touchedPlan();
+      applyPlan();
+      return;
+    }
+    const p = stagePoint(event);
+    const dx = p[0] - gesture.start[0];
+    const dy = p[1] - gesture.start[1];
+    if (!gesture.moved && Math.hypot(dx, dy) < 6) return;
+    if (!gesture.moved) { gesture.moved = true; $.hit.classList.add('is-dragging'); }
+    pv.panX = gesture.pan[0] + dx;
+    pv.panY = gesture.pan[1] + dy;
+    clampPan(pv);
+    if (pv.zoom > 1.01 || Math.hypot(dx, dy) > 12) touchedPlan();
+    applyPlan();
+  });
+  const endPointer = (event) => {
+    pointers.delete(event.pointerId);
+    if (pointers.size === 1 && gesture) {
+      const [p] = [...pointers.values()];
+      gesture = { moved: true, start: p, pan: [pv.panX, pv.panY], pinch: null };
+    } else if (!pointers.size) { gesture = null; $.hit.classList.remove('is-dragging'); }
+  };
+  $.hit.addEventListener('pointerup', endPointer);
+  $.hit.addEventListener('pointercancel', endPointer);
+  $.hit.addEventListener('wheel', (event) => {
+    if (!pv || screen !== 'plan') return;
+    event.preventDefault();
+    tweenId += 1;
+    const [x, y] = stagePoint(event);
+    zoomAt(pv, Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0016)), x, y);
+    touchedPlan();
+    applyPlan();
+  }, { passive: false });
+  const zoomBy = (factor) => {
+    if (!pv) return;
+    touchedPlan();
+    const probe = { ...pv, box: { ...pv.box }, bounds: { ...pv.bounds } };
+    zoomAt(probe, factor, pv.box.x + pv.box.w / 2, pv.box.y + pv.box.h / 2);
+    tweenView({ zoom: probe.zoom, panX: probe.panX, panY: probe.panY }, 260, easeOut);
+  };
+  $.zoomIn.addEventListener('click', () => zoomBy(1.6));
+  $.zoomOut.addEventListener('click', () => zoomBy(1 / 1.6));
+  $.whole.addEventListener('click', () => { touchedPlan(); tweenView({ zoom: 1, panX: 0, panY: 0 }, 320, easeOut); });
+
+  /* What the plan offers below the card. */
+  let footAction = null;
+  let footAltAction = null;
+  const renderFoot = () => {
+    const h = H();
+    const g = G();
+    if (!h) return;
+    const level = h.planLevel != null ? h.planLevel : (pv ? pv.level : 0);
+    const back = planCtx.back;
+    let sheetStyle = false;
+    let title = '';
+    let note = '';
+    let main = '';
+    let alt = '';
+    footAction = null;
+    footAltAction = null;
+    $.here.hidden = true;
+    if (planCtx.reason === 'guide' && level === planCtx.level) {
+      note = planCtx.touched ? t('planTouched') : t('planAuto');
+      main = planCtx.touched ? t('planStart') : t('startFloor', level);
+      footAction = () => startFloor(level);
+    } else if (back && level === back.level) {
+      $.here.hidden = false;
+      $.here.textContent = t('youAreIn', roomName(back.stop));
+      main = t('backTo', roomName(back.stop));
+      footAction = () => returnBack();
+    } else {
+      sheetStyle = true;
+      title = floorTitle(level);
+      const saved = savedPos[level];
+      note = saved ? t('lastHere', roomName(saved.stop)) : t('startFrom', level);
+      main = saved ? t('continueFrom', roomName(saved.stop)) : t('startFloor', level);
+      footAction = saved ? () => continueFloor(level) : () => startFloor(level);
+      if (saved) { alt = t('restartFloor'); footAltAction = () => startFloor(level); }
+      else if (back) { alt = t('backTo', roomName(back.stop)); footAltAction = () => returnBack(); }
+    }
+    $.foot.classList.toggle('is-sheet', sheetStyle);
+    $.footTitle.textContent = title;
+    $.footNote.textContent = note;
+    $.footNote.hidden = !note;
+    $.footMain.textContent = main;
+    $.footAlt.textContent = alt;
+    $.footAlt.hidden = !alt;
+    paintTabs();
+    if (screen === 'plan') requestAnimationFrame(() => relayout());
+  };
+  $.footMain.addEventListener('click', () => { unlockAll(); if (footAction) footAction(); });
+  $.footAlt.addEventListener('click', () => { unlockAll(); if (footAltAction) footAltAction(); });
+
+  /* From the plan to the door: the camera is drawn in over the plan before the scene opens (board 4, board 8). */
+  const drawIn = async (stop) => {
+    const h = H();
+    if (!pv || screen !== 'plan' || !h || h.mode !== 'floor') return;
+    const s = stopUV(stop);
+    if (!s || s.level !== h.planLevel) return;
+    focusStop = stop;
+    const target = centredOn(pv, s.uv, 2.7);
+    await tweenView({ zoom: target.zoom, panX: target.panX, panY: target.panY }, reduce ? 0 : 900, (k) => k * k * (3 - 2 * k));
+    await wait(reduce ? 0 : 120);
+  };
+  const untilFree = async (ms = 15000) => {
+    const t0 = performance.now();
+    for (;;) {
+      const h = H();
+      const w = W();
+      if (h && !h.busy && !(w && w.busy) && h.mode !== 'moving') return true;
+      if (performance.now() - t0 > ms) return false;
+      await wait(60);
+    }
+  };
+  let acting = false;
+  const act = async (job) => {
+    if (acting) return;
+    acting = true;
+    try { await job(); } finally { acting = false; }
+  };
+  const startFloor = (level) => act(async () => {
+    const g = G();
+    if (!g) return;
+    closeAll();
+    planCtx.back = null;
+    const index = g.firstOfFloor(level, { skipPlan: true });
+    if (index < 0) return;
+    g.start(index);
+    await wait(50);
+  });
+  const continueFloor = (level) => act(async () => {
+    const saved = savedPos[level];
+    const h = H();
+    const g = G();
+    if (!saved || !h || !g) return;
+    closeAll();
+    await untilFree();
+    await drawIn(saved.stop);
+    await h.enterTour(saved.stop, saved.view);
+    focusStop = null;
+    planCtx.back = null;
+    g.start(saved.part >= 0 ? saved.part : g.partOfStop(saved.stop), { fromStep: saved.step, keepView: true });
+    if (saved.wasPaused) setTimeout(() => G() && G().pause(), 30);
+  });
+  const returnBack = () => act(async () => {
+    const back = planCtx.back;
+    const h = H();
+    const g = G();
+    if (!back || !h || !g) return;
+    closeAll();
+    await untilFree();
+    await drawIn(back.stop);
+    await h.enterTour(back.stop, back.view);
+    focusStop = null;
+    planCtx = { reason: 'guide', level: back.level, touched: false, back: null };
+    if (g.running && g.index === back.part) { if (!back.wasPaused) g.resume(); }
+    else if (back.part >= 0) {
+      g.start(back.part, { fromStep: back.step, keepView: true });
+      if (back.wasPaused) setTimeout(() => G() && G().pause(), 30);
+    }
+    paintMid();
+  });
+
+  /* The plan from a room (board 7), or another floor's plan from the floor list (boards 7 and 8). */
+  const openPlanFromRoom = (level = null) => act(async () => {
+    const h = H();
+    const g = G();
+    if (!h || screen !== 'room') return;
+    closeAll();
+    if (!(await untilFree(8000))) return;
+    const back = snapshot();
+    if (!back) return;
+    back.aspect = innerWidth / innerHeight;
+    if (g && g.running && !g.paused) g.pause();
+    savedPos[back.level] = back;
+    store.set('wareef-last', { ...back, ended: false });
+    const lv = level == null ? back.level : level;
+    planCtx = { reason: 'where', level: lv, touched: false, back };
+    userPlan = true;
+    focusStop = null;
+    setScreen('plan');
+    pv = makeView(lv, relayout(true));
+    const s = lv === back.level ? stopUV(back.stop) : null;
+    if (s && !reduce) { const target = centredOn(pv, s.uv, 2.5); Object.assign(pv, { zoom: target.zoom, panX: target.panX, panY: target.panY }); }
+    applyPlan();
+    renderFoot();
+    await h.planFromStop(lv);
+    userPlan = false;
+    renderFoot();
+    if (s && !reduce) await tweenView({ zoom: 1, panX: 0, panY: 0 }, 1000, easeInOut);
+    if (!touch) setTimeout(() => $.footMain.focus({ preventScroll: true }), 50);
+  });
+  $.planBtn.addEventListener('click', () => openPlanFromRoom());
+  $.troublePlan.addEventListener('click', () => { $.trouble.hidden = true; openPlanFromRoom(); });
+  $.retry.addEventListener('click', () => { remember(); location.reload(); });
+
+  /* ---------- Rooms (boards 5 and 6) ---------- */
+  let firstRoomShown = false;
+  let dragHinted = false;
+  let nextHinted = false;
+  const currentLevel = () => { const h = H(); const w = W(); return h && w && w.room ? h.levelOfStop(w.room) : (pv ? pv.level : 0); };
+  const paintRoom = () => {
+    const w = W();
+    const room = w && w.room;
+    $.roomName.textContent = room ? roomName(room) : '';
+    const level = currentLevel() || 0;
+    $.floorBtnText.textContent = floorShort(level);
+  };
+  const enterRoomScreen = () => {
+    setScreen('room');
+    paintRoom();
+    if (!firstRoomShown) {
+      firstRoomShown = true;
+      setBar(false);
+      caption(t('startDoor'), { kind: 'intro', ms: 3200 });
+      setTimeout(() => {
+        setBar(true);
+        if (!dragHinted && screen === 'room') { dragHinted = true; caption(t('drag'), { kind: 'hint', ms: 4500 }); }
+      }, 3300);
+    } else setBar(true);
+  };
+  const onPart = () => { paintMid(); };
+  const onArrived = (index, part) => {
+    paintRoom();
+    if (part && part.stop) remember();
+  };
+  const onPartDone = (index, part) => {
+    const g = G();
+    if (!part || !part.stop || nextHinted || screen !== 'room') return;
+    if (g && index === g.firstOfFloor(0, { skipPlan: true })) {
+      nextHinted = true;
+      caption(t('nextHint'), { kind: 'hint', ms: 4200, target: $.nextBtn });
+    }
+  };
+  const toggleRoom = () => {
+    const g = G();
+    const w = W();
+    if (!g) return;
+    if (!g.running) {
+      const index = g.partOfStop(w && w.room);
+      if (index >= 0) g.start(index, { keepView: true });
+      clearCaption('paused');
+      return;
+    }
+    if (g.paused) { g.resume(); clearCaption('paused'); }
+    else { g.pause(); remember(); caption(t('pausedCaption'), { kind: 'paused', ms: 4000, target: $.midRoom }); }
+    paintMid();
+  };
+  $.midRoom.addEventListener('click', toggleRoom);
+  const stepRoom = (by) => {
+    const g = G();
+    const w = W();
+    if (!g) return;
+    if (capTarget === $.nextBtn) clearCaption('hint');
+    if (g.running) {
+      if (by > 0 && g.index >= g.PARTS.length - 1) { showEnd(); return; }
+      g.step(by);
+      return;
+    }
+    const at = g.partOfStop(w && w.room);
+    const to = clamp((at < 0 ? 0 : at) + by, 0, g.PARTS.length - 1);
+    if (by > 0 && at >= g.PARTS.length - 1) { showEnd(); return; }
+    g.start(to, { continuing: by === 1 && g.PARTS[to].from === (w && w.room) });
+  };
+  $.nextBtn.addEventListener('click', () => stepRoom(1));
+  $.prevBtn.addEventListener('click', () => stepRoom(-1));
+  window.addEventListener('walk-drag', () => {
+    if (screen !== 'room') return;
+    const g = G();
+    if (g && g.running && !g.paused) {
+      g.pause();
+      remember();
+      caption(t('pausedCaption'), { kind: 'paused', ms: 4000, target: $.midRoom });
+    }
+    if (capKind === 'hint' && !capTarget) clearCaption('hint');
+    paintMid();
+  });
+
+  /* The floor list from the floor's name (board 7). */
+  let menuOpen = false;
+  const openMenu = () => {
+    menuOpen = true;
+    const level = currentLevel();
+    $.menu.innerHTML = '';
+    [0, 1, 2].forEach((lv) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: floorShort(lv) });
+      b.setAttribute('role', 'menuitem');
+      b.setAttribute('aria-current', String(lv === level));
+      b.addEventListener('click', () => { closeMenu(); openPlanFromRoom(lv); });
+      $.menu.append(b);
+    });
+    $.menu.hidden = false;
+    $.floorBtn.setAttribute('aria-expanded', 'true');
+    const current = $.menu.querySelector('[aria-current="true"]') || $.menu.firstChild;
+    if (current) current.focus({ preventScroll: true });
+  };
+  const closeMenu = (focusBack = false) => {
+    if (!menuOpen) return;
+    menuOpen = false;
+    $.menu.hidden = true;
+    $.floorBtn.setAttribute('aria-expanded', 'false');
+    if (focusBack) $.floorBtn.focus({ preventScroll: true });
+  };
+  $.floorBtn.addEventListener('click', (event) => { event.stopPropagation(); if (menuOpen) closeMenu(); else openMenu(); });
+  $.menu.addEventListener('keydown', (event) => {
+    const items = [...$.menu.querySelectorAll('button')];
+    const i = items.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown') { items[(i + 1) % items.length].focus(); event.preventDefault(); }
+    if (event.key === 'ArrowUp') { items[(i - 1 + items.length) % items.length].focus(); event.preventDefault(); }
+  });
+  document.addEventListener('pointerdown', (event) => { if (menuOpen && !$.menu.contains(event.target) && !$.floorBtn.contains(event.target)) closeMenu(); }, true);
+
+  /* ---------- Details of the place (board 10: a side card on a computer, a closable card from the bottom on a phone) ---------- */
+  let detailsOpen = false;
+  let detailsResume = false;
+  let detailsEl = null;
+  const roomFacts = (key) => {
+    const h = H();
+    const level = h.levelOfStop(key);
+    const f = h.plans.floors.find((item) => item.level === level);
+    const planRoom = f && f.rooms.find((r) => r.stop === key);
+    const site = window.SITE || (typeof SITE !== 'undefined' ? SITE : null);
+    const floor = site && site.floors && site.floors[level];
+    const spaces = floor ? [...(floor.rooms || []), ...(floor.spaces || [])] : [];
+    const space = planRoom ? spaces.find((s) => s.name === planRoom.name) : null;
+    return { level, space };
+  };
+  const fmt = (v) => num((Math.round(v * 10) / 10).toString());
+  const fillDetails = () => {
+    if (!detailsEl) return;
+    const w = W();
+    const key = w && w.room;
+    const { level, space } = roomFacts(key);
+    const tr = (text) => (ar() && window.siteLanguage ? window.siteLanguage.tr(text) : text);
+    let dims = '';
+    if (space && space.rect && !space.noSize) {
+      const a = Math.abs(space.rect[2] - space.rect[0]);
+      const b = Math.abs(space.rect[3] - space.rect[1]);
+      const big = Math.max(a, b);
+      const small = Math.min(a, b);
+      dims = `<div class="wx-dims"><div><span>${t('dims')}</span><b>${t('metres', fmt(small), fmt(big))}</b></div><div><span>${t('area')}</span><b>${t('about', num(Math.round(a * b)))}</b></div></div><div class="wx-rule"></div>`;
+    }
+    const finishes = space ? [space.floor, space.walls].filter((v) => typeof v === 'string').map(tr) : [];
+    const note = space && space.note ? tr(space.note) : '';
+    const text = [finishes.join(ar() ? '، ' : ', '), note].filter(Boolean).join(ar() ? '. ' : '. ');
+    detailsEl.innerHTML = `
+      <div class="wx-details-head"><span class="wx-details-brand">${t('brand')} A28</span><button class="wx-close" type="button" data-x="close" aria-label="${t('close')}">${ICON.close}</button></div>
+      <h2 id="wx-details-title">${roomName(key)}</h2>
+      <p class="wx-details-floor">${floorTitle(level || 0)}</p>
+      <div class="wx-rule"></div>
+      ${dims}
+      ${text ? `<h3>${t('finishes')}</h3><p class="wx-details-text">${text}</p>` : ''}
+      <button class="wx-main" type="button" data-x="locate">${t('locate', roomName(key))}</button>
+      <div class="wx-details-lang"><button class="wx-text" type="button" data-x="lang" lang="${ar() ? 'en' : 'ar'}">${t('lang')}</button></div>`;
+    detailsEl.querySelector('[data-x="close"]').addEventListener('click', () => closeDetails(true));
+    detailsEl.querySelector('[data-x="locate"]').addEventListener('click', () => { closeDetails(false); openPlanFromRoom(); });
+    detailsEl.querySelector('[data-x="lang"]').addEventListener('click', () => { switchLanguage(); const b = detailsEl && detailsEl.querySelector('[data-x="lang"]'); if (b) b.focus(); });
+  };
+  const openDetails = () => {
+    if (screen !== 'room' || detailsOpen) return;
+    closeMenu();
+    const g = G();
+    detailsResume = !!(g && g.running && !g.paused);
+    if (detailsResume) g.pause();
+    detailsOpen = true;
+    root.classList.add('wx-details-open');
+    detailsEl = Object.assign(document.createElement('section'), { className: 'wx-details' });
+    detailsEl.setAttribute('role', 'dialog');
+    detailsEl.setAttribute('aria-labelledby', 'wx-details-title');
+    $.layer.append(detailsEl);
+    fillDetails();
+    detailsEl.querySelector('[data-x="close"]').focus({ preventScroll: true });
+    paintMid();
+  };
+  const closeDetails = (focusBack = true) => {
+    if (!detailsOpen) return;
+    detailsOpen = false;
+    root.classList.remove('wx-details-open');
+    if (detailsEl) detailsEl.remove();
+    detailsEl = null;
+    const g = G();
+    if (detailsResume && g && g.running && g.paused && screen === 'room') g.resume();
+    detailsResume = false;
+    if (focusBack) $.infoBtn.focus({ preventScroll: true });
+    paintMid();
+  };
+  $.infoBtn.addEventListener('click', () => (detailsOpen ? closeDetails(true) : openDetails()));
+
+  /* ---------- Sheets: the end, the visit request, the welcome back (board 9) ---------- */
+  let sheet = null;
+  const openSheet = (build, { scrim = true } = {}) => {
+    closeSheet(false);
+    const wrap = document.createElement('div');
+    if (scrim) { const s = Object.assign(document.createElement('div'), { className: 'wx-scrim' }); wrap.append(s); }
+    const el = Object.assign(document.createElement('section'), { className: 'wx-sheet' });
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    wrap.append(el);
+    $.layer.append(wrap);
+    sheet = { wrap, el, paint: () => build(el) };
+    build(el);
+    const first = el.querySelector('input, .wx-main');
+    if (first) setTimeout(() => first.focus({ preventScroll: true }), 60);
+    return sheet;
+  };
+  const closeSheet = () => { if (!sheet) return; sheet.wrap.remove(); sheet = null; };
+  const showEnd = () => {
+    const g = G();
+    if (g && g.running) g.pause();
+    store.set('wareef-last', { ...(snapshot() || {}), ended: true, at: Date.now() });
+    openSheet((el) => {
+      el.setAttribute('aria-labelledby', 'wx-end-title');
+      el.innerHTML = `<h2 id="wx-end-title">${t('endTitle')}</h2><p>${t('endFacts')}</p>
+        <button class="wx-main" type="button" data-x="visit">${t('visitBtn')}</button>
+        <button class="wx-text" type="button" data-x="plan">${t('backToPlan')}</button>`;
+      el.querySelector('[data-x="visit"]').addEventListener('click', () => showVisit());
+      el.querySelector('[data-x="plan"]').addEventListener('click', () => { closeSheet(); openPlanFromRoom(); });
+    });
+  };
+  let visitSent = false;
+  const showVisit = () => {
+    const state = { name: '', phone: '', status: visitSent ? 'sent' : '', error: '' };
+    openSheet((el) => {
+      el.setAttribute('aria-labelledby', 'wx-visit-title');
+      if (state.status === 'sent') {
+        el.innerHTML = `<h2 id="wx-visit-title">${t('visitTitle')}</h2><p class="wx-msg is-good" role="status">${t('sent')}</p>
+          <button class="wx-main" type="button" data-x="done">${t('done')}</button>`;
+        el.querySelector('[data-x="done"]').addEventListener('click', () => { closeSheet(); showEnd(); });
+        return;
+      }
+      el.innerHTML = `<h2 id="wx-visit-title">${t('visitTitle')}</h2><p>${t('visitSub')}</p>
+        <form data-x="form" novalidate style="display:flex;flex-direction:column;gap:12px">
+          <label class="wx-field">${t('name')}<input name="name" autocomplete="name" required maxlength="80" value=""></label>
+          <label class="wx-field">${t('phone')}<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" dir="ltr" value=""></label>
+          <p class="wx-msg${state.status === 'failed' || state.error ? ' is-bad' : ''}" data-x="msg" role="status" aria-live="polite">${state.error || (state.status === 'failed' ? t('failed') : '')}</p>
+          <button class="wx-main" type="submit" data-x="send">${state.status === 'failed' ? t('retry') : t('send')}</button>
+          <button class="wx-text" type="button" data-x="cancel">${t('cancel')}</button>
+        </form>`;
+      const form = el.querySelector('[data-x="form"]');
+      form.elements.name.value = state.name;
+      form.elements.phone.value = state.phone;
+      el.querySelector('[data-x="cancel"]').addEventListener('click', () => { closeSheet(); showEnd(); });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        state.name = form.elements.name.value.trim();
+        state.phone = form.elements.phone.value.trim();
+        const digits = state.phone.replace(/[^\d٠-٩+]/g, '');
+        form.elements.name.setAttribute('aria-invalid', String(!state.name));
+        form.elements.phone.setAttribute('aria-invalid', String(digits.length < 8));
+        const msg = el.querySelector('[data-x="msg"]');
+        if (!state.name) { msg.textContent = t('needName'); msg.className = 'wx-msg is-bad'; form.elements.name.focus(); return; }
+        if (digits.length < 8) { msg.textContent = t('needPhone'); msg.className = 'wx-msg is-bad'; form.elements.phone.focus(); return; }
+        const send = el.querySelector('[data-x="send"]');
+        send.disabled = true;
+        send.textContent = t('sending');
+        msg.textContent = '';
+        let ok = false;
+        try {
+          const site = window.SITE || (typeof SITE !== 'undefined' ? SITE : null);
+          const response = await fetch(window.SiteVisitEndpoint || '/api/visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: state.name, phone: state.phone, homes: [site ? site.name : 'Wareef A28'], room: W() && W().room, lang: ar() ? 'ar' : 'en', at: new Date().toISOString() }) });
+          ok = response.ok;
+        } catch (error) { ok = false; }
+        state.status = ok ? 'sent' : 'failed';
+        if (ok) visitSent = true;
+        sheet.paint();
+      });
+    });
+  };
+  const welcomeBack = (last) => {
+    openSheet((el) => {
+      el.setAttribute('aria-labelledby', 'wx-welcome-title');
+      el.innerHTML = `<h2 id="wx-welcome-title">${t('welcome')}</h2>
+        <button class="wx-main" type="button" data-x="go">${t('continueFrom', roomName(last.stop))}</button>
+        <button class="wx-text" type="button" data-x="start">${t('fromStart')}</button>`;
+      el.querySelector('[data-x="go"]').addEventListener('click', () => { closeSheet(); resumeVisit(last); });
+      el.querySelector('[data-x="start"]').addEventListener('click', () => { closeSheet(); store.drop('wareef-last'); if (!touch) $.cta.focus(); });
+    }, { scrim: false });
+  };
+  const resumeVisit = async (last) => {
+    const h = H();
+    const g = G();
+    unlockAll();
+    applyMute();
+    setScreen('rise');
+    $.riseTitle.textContent = floorTitle(last.level || 0);
+    await h.opening.skip();
+    await h.enterTour(last.stop, last.view);
+    firstRoomShown = true;
+    dragHinted = true;
+    enterRoomScreen();
+    if (g) {
+      const index = last.part >= 0 ? last.part : g.partOfStop(last.stop);
+      if (index >= 0) g.start(index, { fromStep: last.step || 0, keepView: true });
+    }
+  };
+  const closeAll = () => { closeMenu(); closeDetails(false); closeSheet(); };
+
+  /* ---------- Following the films: the screen matches where the camera is ---------- */
+  let lastMode = '';
+  let busySince = 0;
+  const tick = () => {
+    requestAnimationFrame(tick);
+    const h = H();
+    if (!h) return;
+    const mode = h.mode;
+    const inside = ['rise', 'plan', 'room'].includes(screen);
+    if (inside && !rising) {
+      if (mode === 'show' && screen !== 'room') enterRoomScreen();
+      else if (mode === 'floor' && screen !== 'plan') { setScreen('plan'); }
+    }
+    if (mode !== lastMode) { lastMode = mode; if (mode === 'floor') { paintTabs(); renderFoot(); } }
+    /* progress */
+    let p = 0;
+    if (screen === 'orbit') {
+      if (stillsTour.on || stillsTour.progress) p = stillsTour.progress;
+      else if (h.opening.rising) p = 0.12 * h.opening.progress;
+      else p = 0.12 + 0.88 * (h.orbitTour.progress || 0);
+    } else if (screen === 'room') { const g = G(); p = g && g.running ? g.floorProgress() : p; }
+    $.progFill.style.width = `${(clamp(p, 0, 1) * 100).toFixed(2)}%`;
+    if (screen === 'plan') paintMarks();
+    else { $.marks.style.display = 'none'; $.markLabel.hidden = true; }
+    if (capTarget && !$.caption.hidden) placeLine();
+    if (screen === 'room') {
+      const w = W();
+      const name = w && w.room ? roomName(w.room) : '';
+      if ($.roomName.textContent !== name) paintRoom();
+    }
+    /* A scene that does not come (board 12): the last picture stays, with a way to try again or go to the plan. */
+    const stuck = (h.busy || (W() && W().busy)) && ['room', 'plan', 'rise'].includes(screen);
+    if (stuck) { if (!busySince) busySince = performance.now(); } else busySince = 0;
+    $.trouble.hidden = !(busySince && performance.now() - busySince > 25000);
+  };
+  requestAnimationFrame(tick);
+  window.addEventListener('resize', () => relayout());
+  window.addEventListener('orientationchange', () => setTimeout(() => relayout(), 300));
+
+  /* ---------- Keys (board 10): Space pauses, Esc closes or goes back, the arrows step through the rooms ---------- */
+  const back = () => {
+    if (menuOpen) { closeMenu(true); return true; }
+    if (detailsOpen) { closeDetails(true); return true; }
+    if (sheet) { closeSheet(); return true; }
+    if (screen === 'plan' && planCtx.back) { returnBack(); return true; }
+    return false;
+  };
+  window.addEventListener('keydown', (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const typing = event.target && event.target.closest && event.target.closest('input, textarea, select');
+    if (event.key === 'Escape') { if (back()) event.preventDefault(); return; }
+    if (typing || sheet) return;
+    if (event.key === ' ' || event.code === 'Space') {
+      const onButton = event.target && event.target.closest && event.target.closest('button');
+      if (onButton && onButton !== $.midRoom && onButton !== $.midOrbit) return;
+      if (screen === 'orbit') { toggleOrbit(); event.preventDefault(); }
+      else if (screen === 'room' && !detailsOpen) { toggleRoom(); event.preventDefault(); }
+      return;
+    }
+    if (screen === 'room' && !detailsOpen && !menuOpen && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      const forward = (event.key === 'ArrowLeft') === ar();
+      stepRoom(forward ? 1 : -1);
+      event.preventDefault();
+    }
+  });
+
+  window.SiteUIHooks = { beforeEnterFromPlan: (stop) => drawIn(stop), back };
+  paint();
+})();
