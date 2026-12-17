@@ -733,7 +733,7 @@
   stage.addEventListener('pointerup', () => {
     const press = drag;
     endDrag();
-    if (press && !press.moved && press.act) press.act();
+    if (press && !press.moved && press.act) { window.dispatchEvent(new CustomEvent('walk-door')); press.act(); }
   });
   stage.addEventListener('pointercancel', endDrag);
   stage.addEventListener('pointerleave', () => { if (!drag) { setHot(null); stage.style.cursor = ''; } });

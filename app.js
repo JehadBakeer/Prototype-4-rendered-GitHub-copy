@@ -146,12 +146,16 @@
     /* turned a quarter (upright card): the floor's width runs down the card */
     const rot = v.rot || 0;
     const quarter = Math.abs(Math.sin(rot)) > 0.5;
-    const fit = quarter ? Math.min(v.box.w / bh, v.box.h / bw) : Math.min(v.box.w / bw, v.box.h / bh);
+    /* pad: the card's top and bottom strips under the floating tabs and buttons (desktop, 2026-12-17), kept clear of the plan */
+    const pt = (v.pad && v.pad.t) || 0;
+    const pb = (v.pad && v.pad.b) || 0;
+    const fh = Math.max(60, v.box.h - pt - pb);
+    const fit = quarter ? Math.min(v.box.w / bh, fh / bw) : Math.min(v.box.w / bw, fh / bh);
     const scale = fit * (v.zoom || 1);
     const w = plans.width * scale;
     const h = plans.height * scale;
     const cx = v.box.x + v.box.w / 2 + (v.panX || 0);
-    const cy = v.box.y + v.box.h / 2 + (v.panY || 0);
+    const cy = v.box.y + pt + fh / 2 + (v.panY || 0);
     /* the floor's middle lands on (cx, cy): the picture's centre sits back from it by the turned offset */
     const dx = ((b.x0 + b.x1) / 2 - 0.5) * w;
     const dy = ((b.y0 + b.y1) / 2 - 0.5) * h;
@@ -1166,6 +1170,7 @@
       shapes.style.clipPath = `inset(${b.y}px ${stageBox().width - b.x - b.w}px ${stageBox().height - b.y - b.h}px ${b.x}px round ${r}px)`;
       /* a floor switch film plays inside the card too */
       flightBox.style.clipPath = shapes.style.clipPath;
+      if (live && live.canvas) live.canvas.style.clipPath = shapes.style.clipPath;
     } else {
       pen.drawImage(img, at.x, at.y, at.w, at.h);
       shapes.style.clipPath = '';
@@ -1228,7 +1233,34 @@
       want[entry.room.name] = entry === pickedRoom ? 0.95 : lit ? 0.8 : 0;
     });
     guideLit.forEach((name) => { if (!(name in want)) want[name] = 0.8; }); /* the guard room has no shape on the plan, only its mist */
-    if (!NEW_UI && liveOk && planFloor) { live.setRooms(planFloor.level, want); mistWanted = true; }
+    if (liveOk && planFloor && mistFits()) { showMist(); live.setRooms(planFloor.level, want); mistWanted = true; }
+  };
+  /* The new interface (2026-12-17, owner: "keep the floor plan fog over rooms when i hover"): the mist over the card's
+     plan, clipped to the card; the mist is drawn unturned, so a plan turned upright (phones) has only the shape's light. */
+  const mistFits = () => !planView || !planView.box || Math.abs(Math.sin(planPlace().rot || 0)) < 0.01;
+  const showMist = () => {
+    if (!liveOk || mode !== 'floor' || !planFloor) return;
+    document.documentElement.classList.toggle('wx-mist', mistFits());
+    if (!mistFits()) { live.hidePlan(); mistWanted = false; return; }
+    live.showPlan(planFloor.level, planPlace(), planFloor.rooms);
+    live.canvas.style.clipPath = shapes.style.clipPath;
+    mistWanted = true;
+  };
+  /* The room under a point of the screen (the card's pointer, ui.js), lit as the old plan lit it; its stop, or null. */
+  const roomAtPoint = (cx, cy) => {
+    const box = stageBox();
+    const x = cx - box.left;
+    const y = cy - box.top;
+    return planRooms.find((entry) => {
+      const pts = entry.room.outline.map((p) => toStage(p));
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+        const [xi, yi] = pts[i];
+        const [xj, yj] = pts[j];
+        if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+      }
+      return inside;
+    }) || null;
   };
   const setHoverRoom = (entry) => { if (entry && entry !== hoverRoom && window.Sound) Sound.play('hover'); hoverRoom = entry; paintRooms(); if (entry && entry.walkable && planFloor && mode === 'floor') planAhead(planFloor, entry.room.stop); };
   /* On a floor's plan, what it can lead to, loaded quietly once the plan is up: the films to the other floors (kept in
@@ -1327,7 +1359,7 @@
     buildPlan(f);
     fillUnit(f);
     drawPlan();
-    if (liveOk && !NEW_UI) live.showPlan(f.level, planPlace(), f.rooms);
+    if (liveOk && (!NEW_UI || mistFits())) live.showPlan(f.level, planPlace(), f.rooms);
     planAhead(f);
     window.dispatchEvent(new CustomEvent('site-plan', { detail: f.level }));
     readySwitches();
@@ -1969,8 +2001,15 @@
     /* The plan inside the interface's card: { box: {x, y, w, h, r}, bounds, zoom, panX, panY, mix } or null. */
     setPlanView(v) {
       planView = v;
-      if (!v) { shapes.style.clipPath = ''; flightBox.style.clipPath = ''; }
-      if (mode === 'floor' && planFloor) drawPlan();
+      if (!v) { shapes.style.clipPath = ''; flightBox.style.clipPath = ''; if (live && live.canvas) live.canvas.style.clipPath = ''; }
+      if (mode === 'floor' && planFloor) { drawPlan(); showMist(); }
+    },
+    /* The card's pointer (ui.js): lights the room under it with its mist; returns its stop (null off a room). */
+    hoverPlanAt(cx, cy) {
+      if (mode !== 'floor' || !planFloor) return null;
+      const entry = cx == null ? null : roomAtPoint(cx, cy);
+      if (entry !== hoverRoom) setHoverRoom(entry);
+      return entry && entry.walkable ? entry.room.stop : null;
     },
     get planView() { return planView; },
     /* Plan picture (0..1) to the stage and back, through the plan as it is placed now. */
@@ -2053,7 +2092,7 @@
   const onResize = () => {
     sizeView();
     placeVideo();
-    if (mode === 'building') { drawGlow(); placeTip(); } else { drawPlan(); if (mode === 'floor' && liveOk && !NEW_UI) { live.showPlan(planFloor.level, planPlace()); mistWanted = true; } }
+    if (mode === 'building') { drawGlow(); placeTip(); } else { drawPlan(); if (mode === 'floor' && liveOk && !NEW_UI) { live.showPlan(planFloor.level, planPlace()); mistWanted = true; } else if (NEW_UI) showMist(); }
     if (opening.held || opening.rising) placeOpening();
   };
   window.addEventListener('resize', onResize);

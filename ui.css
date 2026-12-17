@@ -11,6 +11,8 @@
 .plan-shapes { pointer-events: none !important; }
 .plan-shapes polygon { fill: transparent !important; stroke: none !important; filter: none !important; transition: fill 0.4s ease, stroke 0.4s ease; }
 .plan-shapes polygon.hot { fill: rgba(255, 237, 156, 0.38) !important; stroke: #ffe27a !important; stroke-width: 2px !important; }
+/* the old plan's gold mist fills the pointed-at room (2026-12-17, owner); the shape keeps only its line */
+html.wx-mist .plan-shapes polygon.hot { fill: transparent !important; }
 .stage { background: #1d1915; }
 html.wx-plan-on .stage { background: #d2d5d5; }
 .tour-still { background: transparent; }
@@ -193,6 +195,14 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 .wx-plan.is-side .wx-plan-foot { padding-inline: 0; }
 .wx-plan.is-side .wx-plan-foot.is-sheet { padding: 10px 18px calc(14px + var(--safe-b)); border-radius: 24px 24px 0 0; }
 .wx-plan.is-side .wx-tabs { width: 100%; }
+/* a computer: the card fills the screen; the tabs and the buttons float over it (2026-12-17, owner) */
+.wx-plan.is-fill .wx-plan-head { top: calc(20px + var(--safe-t)); z-index: 2; pointer-events: none; }
+.wx-plan.is-fill .wx-tabs { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16); }
+.wx-plan.is-fill .wx-plan-foot { z-index: 2; pointer-events: none; bottom: 12px; padding-bottom: calc(14px + var(--safe-b)); gap: 6px; }
+.wx-plan.is-fill .wx-plan-foot.is-sheet { pointer-events: auto; bottom: calc(22px + var(--safe-b)); padding: 12px 24px 14px; gap: 6px; border-radius: 24px; }
+.wx-plan.is-fill .wx-plan-foot.is-sheet .wx-sheet-title { font-size: 20px; }
+.wx-plan.is-fill .wx-main { min-height: 50px; }
+.wx-plan.is-fill .wx-here { bottom: auto; top: 76px; }
 
 /* ---------- Sheets (end, visit, welcome back) and the details card ---------- */
 .wx-scrim { position: absolute; inset: 0; background: rgba(16, 14, 12, 0.32); pointer-events: auto; animation: wx-fade 0.25s ease; }

@@ -337,6 +337,7 @@
     root.dataset.screen = name;
     html.classList.toggle('wx-plan-on', name === 'plan' || name === 'rise-plan');
     if (name !== 'room') { closeMenu(); }
+    if (W()) W().waysOff = name !== 'room';
     if (name !== 'room' && name !== 'orbit') clearCaption();
     if (name === 'plan') { relayout(); renderFoot(); }
     paintMid();
@@ -690,6 +691,9 @@
   const stageRect = () => { const s = document.getElementById('stage'); return s ? s.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight }; };
   /* The card's box on the screen, the tabs above it and the buttons below (beside it on a short wide screen). */
   let cardBox = null;
+  let lastPad = null;
+  /* the middle of the part of the card the plan is fitted into (the card less the floating tabs and buttons) */
+  const fitMid = (v) => { const pt = (v.pad && v.pad.t) || 0; const pb = (v.pad && v.pad.b) || 0; return [v.box.x + v.box.w / 2, v.box.y + pt + (v.box.h - pt - pb) / 2, Math.max(60, v.box.h - pt - pb)]; };
   let sideLayout = false;
   let planRot = 0;
   const relayout = (force = false) => {
@@ -701,8 +705,13 @@
     const safeB = parseFloat(cs.getPropertyValue('--safe-b')) || 0;
     const safeL = parseFloat(cs.getPropertyValue('--safe-l')) || 0;
     const safeR = parseFloat(cs.getPropertyValue('--safe-r')) || 0;
-    sideLayout = vw >= vh * 1.3 && vh < 620;
+    /* A computer (2026-12-17, owner: "make them fill the screen more, i dont want all that side bar on the desktop"):
+       the card fills the screen and the tabs and buttons float over its top and bottom. */
+    const fill = matchMedia('(hover: hover) and (pointer: fine)').matches && vw >= 820;
+    sideLayout = !fill && vw >= vh * 1.3 && vh < 620;
     $.plan.classList.toggle('is-side', sideLayout);
+    $.plan.classList.toggle('is-fill', fill);
+    let pad = null;
     const gap = sideLayout ? 12 : 14;
     let box;
     let refH = 0;
@@ -715,6 +724,12 @@
       Object.assign(foot.style, { left: `${start}px`, right: 'auto', width: `${colW}px`, insetInline: 'auto', bottom: '0px' });
       const x = ar() ? safeL + 12 : start + colW + 12;
       box = { x, y: safeT + 12, w: vw - colW - safeL - safeR - 36, h: vh - safeT - safeB - 24 };
+    } else if (fill) {
+      ['left', 'right', 'width', 'insetInline', 'bottom'].forEach((k) => { head.style[k] = ''; foot.style[k] = ''; });
+      box = { x: safeL + 10, y: safeT + 10, w: vw - safeL - safeR - 20, h: vh - safeT - safeB - 20 };
+      const footTop = foot.getBoundingClientRect().top || (vh - 120);
+      pad = { t: Math.max(0, head.getBoundingClientRect().bottom - box.y + 6), b: Math.max(0, box.y + box.h - footTop + 4) };
+      refH = Math.max(120, box.h - pad.t - pad.b);
     } else {
       ['left', 'right', 'width', 'insetInline', 'bottom'].forEach((k) => { head.style[k] = ''; foot.style[k] = ''; });
       const top = head.getBoundingClientRect().bottom + gap;
@@ -729,6 +744,7 @@
     }
     box.r = 28;
     cardBox = box;
+    lastPad = pad;
     [$.card, $.hit, $.cardUi].forEach((node) => Object.assign(node.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }));
     /* The plan turned upright when that shows it larger (a screen held upright). */
     const b = boundsOf(0);
@@ -743,15 +759,17 @@
       const st = stageRect();
       pv.box = { x: box.x - st.left, y: box.y - st.top, w: box.w, h: box.h, r: box.r };
       pv.rot = planRot;
+      pv.pad = pad;
       clampPan(pv);
       applyPlan();
     }
     $.marks.style.clipPath = `inset(${box.y}px ${vw - box.x - box.w}px ${vh - box.y - box.h}px ${box.x}px round ${box.r}px)`;
     return box;
   };
+  const cardPad = () => (lastPad ? { ...lastPad } : null);
   const makeView = (level, box = cardBox || relayout(true)) => {
     const st = stageRect();
-    return { level, box: { x: box.x - st.left, y: box.y - st.top, w: box.w, h: box.h, r: box.r || 28 }, bounds: { ...boundsOf(level) }, zoom: 1, panX: 0, panY: 0, mix: 1, rot: planRot };
+    return { level, box: { x: box.x - st.left, y: box.y - st.top, w: box.w, h: box.h, r: box.r || 28 }, bounds: { ...boundsOf(level) }, zoom: 1, panX: 0, panY: 0, mix: 1, rot: planRot, pad: cardPad() };
   };
   const applyPlan = () => { const h = H(); if (h && pv) h.setPlanView({ ...pv, box: { ...pv.box }, bounds: { ...pv.bounds } }); };
   /* The engine's own placing (app.js cardPlanPlace), repeated here to aim the zoom. */
@@ -762,12 +780,13 @@
     const bh = (b.y1 - b.y0) * S.h;
     const rot = v.rot || 0;
     const quarter = Math.abs(Math.sin(rot)) > 0.5;
-    const fit = quarter ? Math.min(v.box.w / bh, v.box.h / bw) : Math.min(v.box.w / bw, v.box.h / bh);
+    const [mx0, my0, fh] = fitMid(v);
+    const fit = quarter ? Math.min(v.box.w / bh, fh / bw) : Math.min(v.box.w / bw, fh / bh);
     const scale = fit * (v.zoom || 1);
     const w = S.w * scale;
     const h = S.h * scale;
-    const cx = v.box.x + v.box.w / 2 + (v.panX || 0);
-    const cy = v.box.y + v.box.h / 2 + (v.panY || 0);
+    const cx = mx0 + (v.panX || 0);
+    const cy = my0 + (v.panY || 0);
     const dx = ((b.x0 + b.x1) / 2 - 0.5) * w;
     const dy = ((b.y0 + b.y1) / 2 - 0.5) * h;
     const c = Math.cos(rot);
@@ -800,8 +819,7 @@
   const zoomAt = (v, factor, fx, fy) => {
     const z0 = v.zoom;
     const z1 = clamp(z0 * factor, 1, ZOOM_MAX);
-    const cx = v.box.x + v.box.w / 2;
-    const cy = v.box.y + v.box.h / 2;
+    const [cx, cy] = fitMid(v);
     const qx = fx - cx - v.panX;
     const qy = fy - cy - v.panY;
     v.panX = fx - cx - qx * (z1 / z0);
@@ -813,8 +831,9 @@
   const centredOn = (v, uv, zoom) => {
     const probe = { ...v, zoom, panX: 0, panY: 0 };
     const [x, y] = uvToStage(probe, uv);
-    probe.panX = v.box.x + v.box.w / 2 - x;
-    probe.panY = v.box.y + v.box.h / 2 - y;
+    const [mx, my] = fitMid(v);
+    probe.panX = mx - x;
+    probe.panY = my - y;
     clampPan(probe);
     return probe;
   };
@@ -1103,10 +1122,25 @@
       gesture = { moved: true, start: p, pan: [pv.panX, pv.panY], pinch: null };
     } else if (!pointers.size) { gesture = null; $.hit.classList.remove('is-dragging'); }
   };
+  /* Pointing at a room lights it with the old plan's gold mist, and a click on a room with a stop goes in
+     (2026-12-17, owner: "keep the floor plan fog over rooms when i hover"; the old plan's free moving). */
+  let hoverStop = null;
+  $.hit.addEventListener('pointermove', (event) => {
+    if (screen !== 'plan' || gesture || event.pointerType !== 'mouse' || !H() || !H().hoverPlanAt) return;
+    hoverStop = H().hoverPlanAt(event.clientX, event.clientY);
+    $.hit.style.cursor = hoverStop ? 'pointer' : '';
+  });
+  $.hit.addEventListener('pointerleave', () => { hoverStop = null; $.hit.style.cursor = ''; if (H() && H().hoverPlanAt) H().hoverPlanAt(null); });
+  $.hit.addEventListener('pointerup', (event) => {
+    if (screen !== 'plan' || !gesture || gesture.moved || pointers.size > 1 || !H() || !H().hoverPlanAt) return;
+    const stop = H().hoverPlanAt(event.clientX, event.clientY);
+    if (event.pointerType !== 'mouse') setTimeout(() => H() && H().hoverPlanAt(null), 700);
+    if (stop) { unlockAll(); goToRoom(stop); }
+  });
   $.hit.addEventListener('pointerup', endPointer);
   $.hit.addEventListener('pointercancel', endPointer);
   $.hit.addEventListener('wheel', (event) => {
-    if (!pv || screen !== 'plan') return;
+    if (!pv || screen !== 'plan' || !event.ctrlKey) return;
     event.preventDefault();
     tweenId += 1;
     const [x, y] = stagePoint(event);
@@ -1678,6 +1712,48 @@
       stepRoom(forward ? 1 : -1);
       event.preventDefault();
     }
+  });
+
+  /* The mouse wheel steps in and out, everywhere (owner, 2026-12-17: "bring back the scroll in and out functions"; wheel
+     up = in, down = out): on the plan, up goes into the room pointed at (or starts the floor), down goes back to the room
+     the visitor came from; in a room, down opens this floor's plan. A trackpad's pinch (ctrl + wheel) still zooms the plan. */
+  let wheelSum = 0;
+  let wheelUntil = 0;
+  window.addEventListener('wheel', (event) => {
+    if (event.ctrlKey || sheet || detailsOpen || menuOpen) return;
+    if (event.target.closest && event.target.closest('.wx-sheet, .wx-details, .wx-menu')) return;
+    const now = performance.now();
+    if (acting || now < wheelUntil) { wheelSum = 0; return; }
+    wheelSum += event.deltaY * (event.deltaMode === 1 ? 33 : 1);
+    if (Math.abs(wheelSum) < 36) return;
+    const into = wheelSum < 0;
+    wheelSum = 0;
+    wheelUntil = now + 950;
+    if (screen === 'plan') {
+      const h = H();
+      if (!h || h.busy || h.mode !== 'floor') return;
+      unlockAll();
+      if (into) { if (hoverStop) goToRoom(hoverStop); else if (footAction) footAction(); }
+      else if (planCtx.back) returnBack();
+    } else if (screen === 'room' && !into) openPlanFromRoom();
+  }, { passive: true });
+  /* Two fingers drawn together in a room step out to the floor's plan, as the wheel down (the old site's pinch). */
+  let pinchFrom = null;
+  const fingerGap = (list) => Math.hypot(list[0].clientX - list[1].clientX, list[0].clientY - list[1].clientY);
+  document.addEventListener('touchstart', (event) => { pinchFrom = event.touches.length === 2 && screen === 'room' ? fingerGap(event.touches) : null; }, { capture: true, passive: true });
+  document.addEventListener('touchmove', (event) => {
+    if (pinchFrom === null || event.touches.length !== 2 || screen !== 'room') return;
+    if (fingerGap(event.touches) < pinchFrom * 0.65) { pinchFrom = null; openPlanFromRoom(); }
+  }, { capture: true, passive: true });
+  document.addEventListener('touchend', (event) => { if (event.touches.length < 2) pinchFrom = null; }, { capture: true, passive: true });
+
+  /* The doorways between stops are back (2026-12-17, owner: "keep the way i could move in the site"): in a room the
+     visitor can go through any doorway; doing so ends the guide's run, and Next picks it up from the room reached. */
+  window.addEventListener('walk-door', () => {
+    const g = G();
+    if (g && g.running) g.stop();
+    clearCaption();
+    paintMid();
   });
 
   window.SiteUIHooks = { beforeEnterFromPlan: (stop) => drawIn(stop), back };
