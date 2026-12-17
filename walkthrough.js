@@ -848,7 +848,10 @@
     video.playbackRate = after ? CHAIN_RATE : 1;
     /* The next stop's picture is made ready before the film starts (usually it already is, loaded while the visitor
        looked round), never while the film plays. */
-    await Promise.all([next.catch(() => {}), videoReady(video)]);
+    /* Phones and tablets (2026-12-17, owner: "it waits too long to start the transition, I want it instant"): they only
+       fetch the next stops' pictures ahead and ready one on the graphics card when it is needed, which held the start;
+       there the film starts at once and the picture is readied while it plays (it goes up under the film's last frame). */
+    await Promise.all([TOUCH ? null : next.catch(() => {}), videoReady(video)]);
     let started = null;
     const start = () => {
       if (started) return started;
