@@ -1243,8 +1243,10 @@
   });
   $.hit.addEventListener('pointerup', endPointer);
   $.hit.addEventListener('pointercancel', endPointer);
+  /* The card's own wheel zoom is off: wheel and pinch step in and out like everywhere else (owner 12-17); the + and -
+     buttons and two fingers on a touch screen still zoom. */
   $.hit.addEventListener('wheel', (event) => {
-    if (!pv || screen !== 'plan' || !event.ctrlKey) return;
+    if (true) return;
     event.preventDefault();
     tweenId += 1;
     const [x, y] = stagePoint(event);
@@ -1852,7 +1854,7 @@
 
   /* The mouse wheel steps in and out, everywhere (owner, 2026-12-17: "bring back the scroll in and out functions"; wheel
      up = in, down = out): on the plan, up goes into the room pointed at (or starts the floor), down goes back to the room
-     the visitor came from; in a room, down opens this floor's plan. A trackpad's pinch (ctrl + wheel) still zooms the plan. */
+     the visitor came from; in a room, down opens this floor's plan.  A trackpad's pinch does the same (no plan zoom by wheel or pinch since 12-17). */
   let wheelSum = 0;
   let wheelUntil = 0;
   let pinchSum = 0;
@@ -1874,7 +1876,7 @@
   };
   /* Two-finger scroll on a trackpad sends many small steps and then a long glide: each step in or out needs a clear push
      (36 px), and nothing more counts until the glide has stopped for 250 ms (owner 12-17: "the scroll/pinch (mouse pad)
-     doesn't work"). A trackpad pinch comes as ctrl + wheel: on the plan it zooms the plan until the plan is at its
+     doesn't work"). A trackpad pinch comes as ctrl + wheel: pinch open = in, pinch closed = out, everywhere (the plan's own zoom is its + and - buttons). Was: on the plan it zoomed until the plan was at its
      smallest, then a further pinch closed steps out; anywhere else, pinch open = in, pinch closed = out. The browser's own
      page zoom is kept off. */
   let lastWheel = 0;
@@ -1888,11 +1890,10 @@
     const dy = event.deltaY * (event.deltaMode === 1 ? 33 : 1);
     if (acting || now < wheelUntil) { if (gap > 250) wheelUntil = 0; else { wheelSum = 0; pinchSum = 0; return; } }
     if (event.ctrlKey) {
-      if (screen === 'plan' && pv && event.target.closest && event.target.closest('.wx-hit')) {
-        if (dy < 0 || pv.zoom > 1.01) return; /* the card's own zoom (its wheel handler) */
-      }
+      /* a trackpad pinch is small in wheel terms (a gentle pinch is under 10), so a little is enough (owner 12-17: "pinch
+         doesnt work" in a room and on the plan) */
       pinchSum += dy;
-      if (Math.abs(pinchSum) < 24) return;
+      if (Math.abs(pinchSum) < 4) return;
       const into = pinchSum < 0;
       pinchSum = 0;
       wheelUntil = now + 100000;
