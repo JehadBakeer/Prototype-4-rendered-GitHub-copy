@@ -757,12 +757,13 @@
   /* No quiet loading (stop pictures readied for a plan) while a flight or floor switch plays (2026-12-10, smoothness). */
   const holdQuiet = (on) => { if (window.Walkthrough) Walkthrough.hold = on; };
   const playFlight = (src, opts) => { holdQuiet(true); return playFlightNow(src, opts).finally(() => holdQuiet(false)); };
-  const playFlightNow = (src, { moveFrames = 1, toPlan, rate = 1, onFirst, from: fromAt, to: toAt, fill = true, dissolve = 0 }) => new Promise(async (done) => {
+  const playFlightNow = (src, { moveFrames = 1, toPlan, rate = 1, onFirst, from: fromAt, to: toAt, fill = true, dissolve = 0, startAt = 0 }) => new Promise(async (done) => {
     const token = (flightToken += 1);
     const loaded = await loadFlight(src);
     if (!loaded || token !== flightToken) { done(false); return; }
-    if (flightVideo.currentTime !== 0) {
-      flightVideo.currentTime = 0;
+    /* startAt: carries on from where the pinch-to-leave peek left the film (peekOut) */
+    if (Math.abs(flightVideo.currentTime - startAt) > 0.001) {
+      flightVideo.currentTime = startAt;
       await new Promise((ok) => flightVideo.addEventListener('seeked', ok, { once: true }));
     }
     flightVideo.playbackRate = rate;
@@ -795,6 +796,8 @@
     flightVideo.onended = () => { flightVideo.onended = null; done(token === flightToken); };
     flightVideo.play().catch(() => done(false));
   });
+  const PEEK_OUT = 0.6;
+  const flightRunning = () => !flightVideo.paused;
   const hideFlight = () => { holdQuiet(false); flightToken += 1; flightBox.hidden = true; flightBox.style.opacity = ''; flightVideo.pause(); flightVideo.onended = null; };
 
   /* The floor switches play from video elements of their own, one per film, loaded once and kept on their first frame
@@ -979,7 +982,7 @@
 
   /* ---------- Out of a plan to the orbit (tour.js exitFloor): the flight back from the angle it came in by, else from the
      street side, as the live site's arc returns there when it has no angle to go back to ---------- */
-  async function exitFloor(rate = 1) {
+  async function exitFloor(rate = 1, startAt = 0) {
     if (busy || mode !== 'floor') return;
     busy = true;
     const level = planFloor.level;
@@ -998,6 +1001,7 @@
         toPlan: false,
         to: outLanding(),
         rate: hurried ? 1 : rate,
+        startAt: hurried ? 0 : startAt,
         onFirst: () => { setMode('moving'); clearPlan(); window.Sound && Sound.play('out', { seconds: hurried ? 0.9 : 1.4 }); },
       });
       if (ok) {
@@ -2019,6 +2023,29 @@
     exitFloor,
     switchFloor,
     get hoverLevel() { return hoverLevel; },
+    /* Pinch to leave (2026-12-17, owner: "give an indication that if i keep pinching it will leave the house, just like
+       Instagram's pull to refresh ... use the first bit of the animation out of the house"): k 0..1 shows the way-out
+       film's first PEEK_OUT seconds, still, following the fingers; leave(k) carries the film on from there. */
+    peekOut(k) {
+      if (mode !== 'floor' || busy || !planFloor) return;
+      const level = planFloor.level;
+      const list = flightsOf(level);
+      const item = entered && entered.level === level ? entered.k : list.find((x) => x.start === 0) || list[0];
+      if (!item || !item.out) return;
+      if (!(k > 0.001)) { if (!flightBox.hidden && !flightRunning()) { flightBox.hidden = true; flightBox.style.opacity = ''; } return; }
+      loadFlight(item.out).then((ok) => {
+        if (!ok || mode !== 'floor' || busy) return;
+        const fps = flights.fps || 60;
+        const time = k * PEEK_OUT;
+        flightVideo.pause();
+        if (Math.abs(flightVideo.currentTime - time) > 0.004) flightVideo.currentTime = time;
+        const t = smoother(clamp((time * fps) / Math.max(1, item.outFrames - 60), 0, 1));
+        placeFlight(mix(planPlace(), outLanding(), t));
+        flightBox.style.opacity = '1';
+        flightBox.hidden = false;
+      });
+    },
+    leaveFrom(k) { return exitFloor(1, clamp(k, 0, 1) * PEEK_OUT); },
     enterTour: (key, end) => enterTourAt(key, end),
     planFromStop,
     goToOrbit,
