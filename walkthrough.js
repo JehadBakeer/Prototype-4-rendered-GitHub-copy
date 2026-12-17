@@ -1088,7 +1088,7 @@
       if (motion && motion.video) { if (paused) motion.video.pause(); else motion.video.play().catch(() => {}); }
     },
     get waysOff() { return waysOff; },
-    set waysOff(value) { waysOff = !!value; if (waysOff) setHot(null); },
+    set waysOff(value) { waysOff = !!value; buttonsBox.hidden = waysOff; if (waysOff) setHot(null); },
     face(yaw, pitch) {
       view.yaw = wrap(yaw);
       view.pitch = pitch;

@@ -5,7 +5,7 @@
    titles; Almarai for Arabic and English. The old interface's elements stay in the page only for the films' code, hidden. */
 
 /* ---------- The old interface, out of sight ---------- */
-.legacy-ui, .loading, #markers, .hud-points, .tour-views, #tour-caption, #tour-hint, #tour-loading, #tour-buttons,
+.legacy-ui, .loading, #markers, .hud-points, .tour-views, #tour-caption, #tour-hint, #tour-loading,
 .tour-still-back, .tour-still-title, .plan-fill, .tip, .leader, .room-card, .prompt, .flight-skip, .orbit-scrub,
 .guide-facts, .site-play, .sound-gate, .photoreal-switch, .sound-toggle, .drag-hint, .minimap, .res-menu, .landing, #cursor { display: none !important; }
 .plan-shapes { pointer-events: none !important; }
@@ -13,6 +13,8 @@
 .plan-shapes polygon.hot { fill: rgba(255, 237, 156, 0.38) !important; stroke: #ffe27a !important; stroke-width: 2px !important; }
 /* the old plan's gold mist fills the pointed-at room (2026-12-17, owner); the shape keeps only its line */
 html.wx-mist .plan-shapes polygon.hot { fill: transparent !important; }
+/* the room's name button lights with the room pointed at (2026-12-17, owner) */
+.wx-label.is-go.is-hot { background: var(--yellow); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22); }
 .stage { background: #1d1915; }
 html.wx-plan-on .stage { background: #d2d5d5; }
 .tour-still { background: transparent; }

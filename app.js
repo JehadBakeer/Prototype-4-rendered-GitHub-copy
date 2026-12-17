@@ -449,7 +449,7 @@
       frameNo += 1;
       shownTime = forwardTime(film, meta.mediaTime);
       showScrub();
-      if (!NEW_UI && pointer && !drag && !busy && frameNo % 4 === 0) setHover(floorAt(pointer.x, pointer.y));
+      if (pointer && !drag && !busy && frameNo % 4 === 0) setHover(floorAt(pointer.x, pointer.y));
       drawGlow();
       placeTip();
     }
@@ -626,7 +626,7 @@
         turn.movedAt = performance.now();      }
       return;
     }
-    if (!NEW_UI && pointer && !busy) setHover(floorAt(pointer.x, pointer.y));
+    if (pointer && !busy) setHover(floorAt(pointer.x, pointer.y));
   });
   const endDrag = (event) => {
     if (!drag) return;
@@ -634,8 +634,16 @@
     drag = null;
     app.classList.remove('dragging');
     if (!press.moved && event && event.type === 'pointerup') {
-      if (NEW_UI && !(REST && openingOver)) return;
       const level = floorAt(event.clientX, event.clientY);
+      /* The new interface (2026-12-17, owner: "in the orbit i cant chose a floor or highlight it"): pointing lights a
+         floor as before and a click (a finger: a second tap on the lit floor) takes the interface into its plan (ui.js). */
+      if (NEW_UI) {
+        if (REST && !openingOver) return;
+        const go = (lv) => window.dispatchEvent(new CustomEvent('orbit-floor', { detail: lv }));
+        if (event.pointerType !== 'mouse') { if (level !== null && level === hoverLevel) go(level); else setHover(level); }
+        else if (level !== null) go(level);
+        return;
+      }
       /* A finger has no hover (2026-12-14, owner: "the highlight is not usable on phone"): the first tap on a floor
          lights it and shows its box, as pointing at it does with a mouse; a second tap on the lit floor goes in, and a
          tap off the house puts the light out. */
