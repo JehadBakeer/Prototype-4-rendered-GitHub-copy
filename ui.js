@@ -48,6 +48,8 @@
     guided: ['ابدأ الجولة المرشدة', 'Start the guided tour'],
     restHint: ['مرّر على أي دور لتراه، واضغط لتدخله', 'Point at a floor to see it, click to go in'],
     restHintTouch: ['اضغط على دور لتراه، واضغط مرة أخرى لتدخله', 'Tap a floor to see it, tap again to go in'],
+    restHintOrbit: ['اسحب لتدوير المنزل، ومرّر على أي دور لتراه، واضغط لتدخله', 'Drag to turn the house, point at a floor to see it, click to go in'],
+    restHintOrbitTouch: ['اسحب لتدوير المنزل، واضغط على دور لتراه، ثم اضغط مرة أخرى لتدخله', 'Drag to turn the house, tap a floor to see it, tap again to go in'],
     freeNote: ['اختر غرفة لتدخلها، أو ابدأ جولة الدور', 'Pick a room to go in, or start the floor tour'],
     landFacts: [['فيلا وريف A28 في الرياض', 'Wareef A28 villa, Riyadh'], ['٤ غرف نوم، بناء نحو ٣٦٤ م²', '4 bedrooms, about 364 m² built'], ['مجلس، صالة عائلة وسطح بإطلالة', 'Majlis, family living and a roof terrace']],
     mute: ['بدون صوت', 'Mute'],
@@ -563,8 +565,9 @@
     toRest();
   };
   $.playBtn.addEventListener('click', () => startSite());
+  window.addEventListener('site-orbit-live', () => { if (screen === 'rest') $.restHint.textContent = t(touch ? 'restHintOrbitTouch' : 'restHintOrbit'); });
   const paintRest = () => {
-    $.restHint.textContent = t(touch ? 'restHintTouch' : 'restHint');
+    $.restHint.textContent = t(window.SiteOrbitLive ? (touch ? 'restHintOrbitTouch' : 'restHintOrbit') : (touch ? 'restHintTouch' : 'restHint'));
     $.restFloors.innerHTML = '';
     [0, 1, 2].forEach((level) => {
       const b = document.createElement('button');

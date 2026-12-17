@@ -41,6 +41,10 @@
      rest view and stays there; floors light up under the pointer (a finger: first tap lights, second goes in) and a
      click goes in. The orbit film is only still used, held on that same frame, for the floor films. */
   const REST = true;
+  /* The orbit back on top of the rest view (owner 12-17: "reimplement the orbit but at 60fps", "no need to refilm"): the
+     60 fps orbit films load once the house is on screen; from then a drag at the rest view turns the house (the orbit's
+     frame at the opening's end time is the rest view). Until they are in, the rest view stays a still. */
+  let orbitLive = false;
 
   const loadData = (name) => (fromFile && window.SITE_DATA ? Promise.resolve(window.SITE_DATA[name])
     : fetch(`${name}.json`, { cache: 'no-cache' }).then((r) => r.json()).catch(() => window.SITE_DATA && window.SITE_DATA[name]));
@@ -605,10 +609,13 @@
   view.addEventListener('pointermove', (event) => {
     if (mode !== 'building' || !orbit) return;
     if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
-    if (REST) { if (pointer && !busy && openingOver) setHover(floorAt(pointer.x, pointer.y)); return; }
+    if (REST && !orbitLive) { if (pointer && !busy && openingOver) setHover(floorAt(pointer.x, pointer.y)); return; }
+    if (REST && !openingOver) return;
     if (drag && event.pointerId === drag.id) {
       if (!drag.moved && Math.abs(event.clientX - drag.x) > 6) {
         drag.moved = true;
+        /* From the rest still (the opening's or a way-out film's last frame) to the orbit film on that same frame. */
+        if (restOnFlight) { restOnFlight = false; hideFlight(); }
         app.classList.add('dragging');
         setHover(null);
         if (orbitTour.on) orbitTour.paused = true;
@@ -907,7 +914,7 @@
     const near = nearestFlight(level);
     await Promise.all([planImage(f), near && loadFlight(near.item.in)]);
     if (near) {
-      if (!REST) await glideTo(near.by);
+      if (!REST || (orbitLive && !restOnFlight)) await glideTo(near.by);
       /* The lit floor off at once as the flight starts (no live glow drawn under the film). */
       glows.fill(0);
       glowTargets.fill(0);
@@ -2011,7 +2018,7 @@
     keepRest,
     /* Back at the house after a floor: the orbit film held on the rest view's frame (until the floor films are re-made
        to end there themselves). */
-    holdRest: () => { if (REST) { shownTime = flights && flights.opening ? flights.opening.endTime : 0; return Promise.resolve(); } if (restOnFlight || !flights || !flights.opening) return Promise.resolve(); shownTime = flights.opening.endTime; return holdAt(flights.opening.endTime); },
+    holdRest: () => { if (REST && orbitLive && !restOnFlight) return Promise.resolve(); if (REST) { shownTime = flights && flights.opening ? flights.opening.endTime : 0; return Promise.resolve(); } if (restOnFlight || !flights || !flights.opening) return Promise.resolve(); shownTime = flights.opening.endTime; return holdAt(flights.opening.endTime); },
     opening: {
       toFacade: openingToFacade,
       rise: openingRise,
@@ -2369,7 +2376,9 @@
       window.SiteReady = true;
       window.dispatchEvent(new CustomEvent('site-ready'));
       plans.floors.forEach(planImage);
-      window.SiteOrbitReady = REST ? Promise.resolve(true) : (async () => {
+      /* REST: the orbit films only start downloading once the house is on screen and its floors are ready. */
+      if (REST) window.SiteLiveReady.then(() => wait(1500)).then(() => startFilms());
+      window.SiteOrbitReady = (async () => {
         const [forwardUrl, dragUrl] = await films;
         video.src = forwardUrl;
         if (dragUrl) dragVideo.src = dragUrl;
@@ -2383,8 +2392,15 @@
         resumeAt = 0;
         video.requestVideoFrameCallback(onFrame(video));
         if (dragReady) dragVideo.requestVideoFrameCallback(onFrame(dragVideo));
+        if (REST) {
+          /* Up only when the rest view shows the opening's or a way-out film's last frame (the swap is at a drag). */
+          shownTime = flights && flights.opening ? flights.opening.endTime : shownTime;
+          orbitLive = true;
+          window.SiteOrbitLive = true;
+        }
         window.SiteOrbitProgress = 1;
         window.dispatchEvent(new CustomEvent('site-orbit-load', { detail: 1 }));
+        window.dispatchEvent(new CustomEvent('site-orbit-live'));
         return true;
       })();
     } catch (error) {
