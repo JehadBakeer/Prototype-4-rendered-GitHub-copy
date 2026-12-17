@@ -267,3 +267,6 @@ html.small .guide-btn { width: 34px; height: 34px; } html.small .guide-btn svg {
    is a blurred SVG shape, redrawn every frame while the view turns, and a phone slows with each one on screen. While a
    finger turns the view they are hidden (the names stay); they come back as soon as it stops. */
 html.touch #tour.dragging .tour-way { visibility: hidden; }
+/* One way back out (2026-12-17, owner: "there are two buttons to go back outside, remove the one on the top right, keep
+   the top left"): the top bar's Orbit button is gone; "Whole house view" at the top left stays. */
+#nav-orbit { display: none !important; }
