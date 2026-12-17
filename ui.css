@@ -399,7 +399,10 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 .minimap-floor, html[lang="ar"] .minimap-floor { color: #24343c; text-shadow: none; font-family: 'Almarai', system-ui, sans-serif; font-weight: 800; letter-spacing: 0.08em; }
 .minimap-here { fill: rgba(36, 52, 60, 0.05); stroke: rgba(36, 52, 60, 0.45); }
 .minimap-target rect { fill: rgba(255, 237, 156, 0.45); stroke: #e8c94a; }
-.minimap-target.is-stair rect { fill: rgba(36, 52, 60, 0.55); }
+.minimap-target.is-stair rect { fill: #24343c; stroke: #fff; stroke-width: 0.22; }
+.minimap-target.is-stair text { fill: #ffed9c; font-size: 1.9px; font-weight: 800; }
+.minimap-target.is-stair.is-hot rect { fill: #ffed9c; stroke: #24343c; }
+.minimap-target.is-stair.is-hot text { fill: #24343c; }
 .minimap-target text { fill: #1c2a31; font-family: 'Almarai', system-ui, sans-serif; font-weight: 700; }
 .minimap-target.is-hot rect { fill: #ffed9c; }
 .minimap-dot { fill: #24343c; stroke: #fff; }
@@ -417,3 +420,38 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 html[dir="rtl"] .wx-housebtn::before { content: '\2192'; }
 @media (hover: hover) { .wx-housebtn:hover { background: #ffed9c; color: #1c2a31; } }
 @media (max-width: 640px) { .wx-housebtn { top: auto; bottom: calc(150px + var(--safe-b)); } }
+/* The room details on a computer (2026-12-17, owner: "make sure the desktop version is well suited"): a panel docked at the
+   side opposite the room's name, under the top buttons, the facts as tiles and the actions side by side; the room stays
+   in view and the control bar moves clear of it. */
+.wx-details.is-desk { inset: calc(78px + var(--safe-t)) calc(18px + var(--safe-r)) calc(18px + var(--safe-b)) auto; margin: 0; width: 440px; max-height: none; padding: 22px 26px 20px; border-radius: 26px; display: flex; flex-direction: column; gap: 0; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3); animation: wx-pop 0.22s ease-out; }
+html[dir="ltr"] .wx-details.is-desk { inset: calc(78px + var(--safe-t)) calc(18px + var(--safe-r)) calc(18px + var(--safe-b)) auto; }
+html[dir="rtl"] .wx-details.is-desk { inset: calc(78px + var(--safe-t)) auto calc(18px + var(--safe-b)) calc(18px + var(--safe-l)); }
+.wx-details.is-desk::before { display: none; }
+.wx-details.is-desk .wx-details-floor { font-size: 14px; font-weight: 700; letter-spacing: 0.06em; color: var(--slate); }
+.wx-details.is-desk h2 { margin: 4px 0 16px; font-size: 32px; }
+.wx-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.wx-tile { padding: 12px 14px; border-radius: 16px; background: #eef2f3; }
+.wx-tile span { display: block; font-size: 13px; color: var(--slate); margin-bottom: 4px; }
+.wx-tile b { display: block; font-size: 17px; font-weight: 800; color: var(--ink-deep); line-height: 1.3; }
+.wx-details.is-desk h3 { font-size: 16px; margin-bottom: 4px; }
+.wx-details.is-desk .wx-details-text { font-size: 15px; line-height: 1.6; }
+.wx-details-acts { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 18px; }
+.wx-details.is-desk .wx-main { width: 100%; margin: 0; min-height: 52px; font-size: 16px; padding: 0 16px; }
+.wx-second { width: 100%; min-height: 50px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--ink); color: var(--ink-deep) !important; font-size: 15px; font-weight: 800 !important; pointer-events: auto; }
+@media (hover: hover) { .wx-second:hover { background: var(--yellow); border-color: var(--yellow); } }
+.wx-details.is-desk .wx-details-lang { justify-content: space-between; align-items: center; margin-top: 10px; }
+@media (min-width: 1000px) and (min-height: 520px) {
+  html[dir] .wx.wx-details-open .wx-bottom { padding-inline-start: 0; padding-inline-end: calc(470px + var(--safe-r)); }
+  html[dir="rtl"] .wx.wx-details-open .wx-bottom { padding-inline-end: calc(470px + var(--safe-l)); }
+  .wx.wx-details-open .wx-roomtop .wx-roomname, .wx.wx-details-open .wx-roomtop .wx-pausedpill { opacity: 1; }
+}
+@media (max-height: 700px) {
+  .wx-details.is-desk { padding: 16px 22px 14px; }
+  .wx-details.is-desk h2 { margin: 0 0 10px; font-size: 26px; }
+  .wx-tiles { gap: 8px; margin-bottom: 10px; }
+  .wx-tile { padding: 8px 12px; }
+  .wx-tile b { font-size: 15px; }
+  .wx-details-acts { flex-direction: row; padding-top: 12px; }
+  .wx-details.is-desk .wx-main, .wx-second { min-height: 46px; font-size: 14px; }
+  .wx-details.is-desk .wx-details-lang { margin-top: 6px; }
+}

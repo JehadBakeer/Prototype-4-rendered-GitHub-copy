@@ -72,6 +72,9 @@
     zoomIn: ['تكبير', 'Zoom in'],
     zoomOut: ['تصغير', 'Zoom out'],
     whole: ['كامل المخطط', 'Whole plan'],
+    floorMat: ['الأرضية', 'Floor'],
+    wallMat: ['الجدران', 'Walls'],
+    aboutRoom: ['عن الغرفة', 'About the room'],
     houseView: ['خارج المنزل', 'House view'],
     planOf: (level) => [`مخطط ${FLOORS[level][1]}`, `${FLOORS[level][2]} plan`],
     startDoor: ['نبدأ من باب الفيلا', 'We start at the front door'],
@@ -1591,6 +1594,7 @@
     return { level, space };
   };
   const fmt = (v) => num((Math.round(v * 10) / 10).toString());
+  const desk = () => matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 1000 && innerHeight >= 520;
   const fillDetails = () => {
     if (!detailsEl) return;
     const w = W();
@@ -1605,6 +1609,33 @@
       const small = Math.min(a, b);
       dims = `<div class="wx-dims"><div><span>${t('dims')}</span><b>${t('metres', fmt(small), fmt(big))}</b></div><div><span>${t('area')}</span><b>${t('about', num(Math.round(a * b * 2) / 2))}</b></div></div><div class="wx-rule"></div>`;
     }
+    /* A computer (2026-12-17, owner: "the infographic on the desktop ... suits a phone"): a panel docked at the side, the
+       room's facts as tiles (size, area, floor, walls), its note, and the actions side by side. */
+    if (desk()) {
+      let tiles = '';
+      if (space && space.rect && !space.noSize) {
+        const a = Math.abs(space.rect[2] - space.rect[0]);
+        const b = Math.abs(space.rect[3] - space.rect[1]);
+        tiles += `<div class="wx-tile"><span>${t('dims')}</span><b>${t('metres', fmt(Math.min(a, b)), fmt(Math.max(a, b)))}</b></div><div class="wx-tile"><span>${t('area')}</span><b>${t('about', num(Math.round(a * b * 2) / 2))}</b></div>`;
+      }
+      if (space && typeof space.floor === 'string') tiles += `<div class="wx-tile"><span>${t('floorMat')}</span><b>${tr(space.floor)}</b></div>`;
+      if (space && typeof space.walls === 'string') tiles += `<div class="wx-tile"><span>${t('wallMat')}</span><b>${tr(space.walls)}</b></div>`;
+      const about = space && space.note ? num(tr(space.note)) : '';
+      detailsEl.classList.add('is-desk');
+      detailsEl.innerHTML = `
+        <div class="wx-details-head"><span class="wx-details-floor">${floorTitle(level || 0)}</span><button class="wx-close" type="button" data-x="close" aria-label="${t('close')}">${ICON.close}</button></div>
+        <h2 id="wx-details-title">${roomName(key)}</h2>
+        ${tiles ? `<div class="wx-tiles">${tiles}</div>` : ''}
+        ${about ? `<h3>${t('aboutRoom')}</h3><p class="wx-details-text">${about}</p>` : ''}
+        <div class="wx-details-acts"><button class="wx-main" type="button" data-x="locate">${t('locate', roomName(key))}</button><button class="wx-second" type="button" data-x="visit">${t('visitBtn')}</button></div>
+        <div class="wx-details-lang"><span class="wx-details-brand">${t('brand')} A28</span><button class="wx-text" type="button" data-x="lang" lang="${ar() ? 'en' : 'ar'}">${t('lang')}</button></div>`;
+      detailsEl.querySelector('[data-x="visit"]').addEventListener('click', () => { closeDetails(false); showVisit(); });
+      detailsEl.querySelector('[data-x="close"]').addEventListener('click', () => closeDetails(true));
+      detailsEl.querySelector('[data-x="locate"]').addEventListener('click', () => { closeDetails(false); openPlanFromRoom(); });
+      detailsEl.querySelector('[data-x="lang"]').addEventListener('click', () => { switchLanguage(); const btn = detailsEl && detailsEl.querySelector('[data-x="lang"]'); if (btn) btn.focus(); });
+      return;
+    }
+    detailsEl.classList.remove('is-desk');
     const finishes = space ? [space.floor, space.walls].filter((v) => typeof v === 'string').map(tr) : [];
     const note = space && space.note ? tr(space.note) : '';
     const text = num([finishes.join(ar() ? '، ' : ', '), note].filter(Boolean).join('. '));
@@ -1867,6 +1898,45 @@
   let wheelSum = 0;
   let wheelUntil = 0;
   let pinchSum = 0;
+  /* Pinch to leave the plan (2026-12-17, owner: "make sure the second pinch is at maximum zoom out and that it is a big
+     one; give an indication that if I keep pinching it will leave the house, just like Instagram when I refresh chats;
+     use the first bit of the animation out of the house"): with the plan at its smallest, pinching closed draws the way-out
+     film's first moments along with the fingers; a big pinch (PULL) leaves, letting go before that springs back. */
+  const PULL = 45;
+  let pull = 0;
+  let pullTimer = 0;
+  let pullAnim = 0;
+  const pullBy = (dy) => {
+    const h = H();
+    if (!h || !h.peekOut || h.busy || h.mode !== 'floor') return;
+    cancelAnimationFrame(pullAnim);
+    pull = clamp(pull + dy, 0, PULL);
+    clearTimeout(pullTimer);
+    if (pull >= PULL) {
+      const g = G();
+      if (g && g.running) g.stop();
+      planCtx.back = null;
+      wheelUntil = performance.now() + 100000;
+      pull = 0;
+      unlockAll();
+      h.leaveFrom(1);
+      return;
+    }
+    h.peekOut(pull / PULL);
+    /* let go: the film eases back and the plan is as it was */
+    pullTimer = setTimeout(() => {
+      const from = pull;
+      const t0 = performance.now();
+      const back = () => {
+        const k = Math.min(1, (performance.now() - t0) / 260);
+        pull = from * (1 - easeOut(k));
+        const hh = H();
+        if (hh && hh.peekOut) hh.peekOut(pull / PULL);
+        if (k < 1) pullAnim = requestAnimationFrame(back); else { pull = 0; if (hh && hh.peekOut) hh.peekOut(0); }
+      };
+      pullAnim = requestAnimationFrame(back);
+    }, 220);
+  };
   let gestureZoom = 1;
   const wheelStep = (into) => {
     const h = H();
@@ -1877,8 +1947,9 @@
     } else if (screen === 'plan') {
       if (h.busy || h.mode !== 'floor') return;
       if (into) { if (hoverStop) goToRoom(hoverStop); else if (footAction) footAction(); }
-      else if (planCtx.back) returnBack();
-      else { const g = G(); if (g && g.running) g.stop(); h.exitFloor(); }
+      /* out of a plan is always out to the house (owner 12-17: "pinching moves the user from the room to the plan, another
+         pinch should take me outside"); the way back to the room is the plan's own button */
+      else { const g = G(); if (g && g.running) g.stop(); planCtx.back = null; h.exitFloor(); }
     } else if (screen === 'room') {
       if (into) { if (W() && W().takeHot) W().takeHot(); }
       else openPlanFromRoom();
@@ -1903,8 +1974,12 @@
     if (event.ctrlKey) {
       /* a trackpad pinch is small in wheel terms (a gentle pinch is under 10), so a little is enough (owner 12-17: "pinch
          doesnt work" in a room and on the plan) */
-      /* on the plan the pinch zooms it (the card's wheel handler); pinched closed at the smallest, it steps back out */
-      if (screen === 'plan' && pv && event.target.closest && event.target.closest('.wx-hit') && (dy < 0 || gestureZoom > 1.01)) { pinchSum = 0; return; }
+      /* on the plan the pinch zooms it (the card's wheel handler); pinched closed at the smallest, it pulls the way out */
+      if (screen === 'plan' && pv) {
+        if (gestureZoom > 1.01 || pv.zoom > 1.01 || (dy < 0 && pull <= 0)) { pinchSum = 0; return; }
+        pullBy(dy);
+        return;
+      }
       pinchSum += dy;
       if (Math.abs(pinchSum) < 4) return;
       const into = pinchSum < 0;
