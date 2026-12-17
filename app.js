@@ -416,6 +416,7 @@
   const RESUME_MS = 1500;
   const EASE_SECONDS = 2;
   let speed = 0;
+  const AUTO_TURN = false;
   let pending = 0;
   let resumeAt = 0;
   let last = performance.now();
@@ -485,7 +486,9 @@
         /* Played again, not stepped (2026-12-13, owner: "the orbit is lagging now" after it went back to 1600 x 900): at
            that size a seek took about 42 ms, so stepping showed only about 24 pictures a second. The film is 60 fps now
            and the browser plays it straight through, picking up speed by its playback rate. */
-        speed = now < resumeAt || !document.hasFocus() ? 0 : Math.min(1, speed + dt / EASE_SECONDS);
+        /* At rest, as the live site (2026-12-16, owner: "replace the orbit with the resting position at the end"): the film
+           no longer turns on its own after the opening or a drag; dragging still turns it. AUTO_TURN brings the turn back. */
+        speed = !AUTO_TURN || now < resumeAt || !document.hasFocus() ? 0 : Math.min(1, speed + dt / EASE_SECONDS);
         autoAt = null;
         if (speed > 0 && !scrubSeek.busy) { scrubLast = null; drive(speed); } else if (speed <= 0) drive(0);
       }
@@ -929,7 +932,8 @@
     window.SiteOpeningSkipped = skipped;
     if (!ok && !skipped) { hideFlight(); busy = false; syncOrbitButton(); return false; }
     await holding;
-    if (skipped) await holdAt(o.endTime - 1);
+    /* No turn picks up now (AUTO_TURN), so a skip rests on the same frame as the end. */
+    if (skipped) await holdAt(o.endTime);
     speed = skipped ? 0 : clamp((o.endSpeed || 0) / (o.fullSpeed || 1), 0, 1);
     await frame();
     hideFlight();
