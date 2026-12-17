@@ -637,7 +637,9 @@
 
   /* The camera rises over the ground floor and the plan settles into its card (boards 3 and 4). */
   let rising = false;
-  const goGround = async () => {
+  /* A floor picked on the orbit (app.js 'orbit-floor'): the same rise into that floor's plan. */
+  window.addEventListener('orbit-floor', (event) => { if (screen === 'orbit' || screen === 'facade' || screen === 'preview') { unlockAll(); goGround(event.detail || 0); } });
+  const goGround = async (level = 0) => {
     if (rising || screen === 'rise' || screen === 'plan') return;
     rising = true;
     cancelAnimationFrame(previewTimer);
@@ -645,18 +647,18 @@
     const g = G();
     h.orbitTour.stop();
     setScreen('rise');
-    $.riseTitle.textContent = floorTitle(0);
+    $.riseTitle.textContent = floorTitle(level);
     setBar(false);
     caption(t('rising'), { kind: 'rise' });
-    planCtx = { reason: 'guide', level: 0, touched: false, back: null };
+    planCtx = { reason: 'guide', level, touched: false, back: null };
     userPlan = true;
     const box = relayout(true);
-    pv = makeView(0, box);
+    pv = makeView(level, box);
     pv.mix = 0;
     applyPlan();
     const line = g ? g.comeWithMe() : null;
     for (let i = 0; i < 40 && (h.busy || h.mode !== 'building'); i += 1) await wait(100);
-    await h.enterFloor(0);
+    await h.enterFloor(level);
     userPlan = false;
     if (h.mode !== 'floor') { rising = false; setBar(true); clearCaption('rise'); return; }
     clearCaption('rise');
@@ -665,7 +667,7 @@
     await tweenView({ mix: 1 }, reduce ? 0 : 950, easeInOut);
     rising = false;
     if (line) await Promise.race([line, wait(3500)]);
-    if (screen === 'plan' && planCtx.reason === 'guide' && !planCtx.touched && g && !g.running) g.start(0);
+    if (screen === 'plan' && planCtx.reason === 'guide' && !planCtx.touched && g && !g.running) g.start(level ? Math.max(0, g.firstOfFloor(level)) : 0);
   };
 
   /* ---------- The plan card (boards 4, 7, 8) ---------- */
@@ -1129,8 +1131,9 @@
     if (screen !== 'plan' || gesture || event.pointerType !== 'mouse' || !H() || !H().hoverPlanAt) return;
     hoverStop = H().hoverPlanAt(event.clientX, event.clientY);
     $.hit.style.cursor = hoverStop ? 'pointer' : '';
+    labelItems.forEach((i) => i.el.classList.toggle('is-hot', !!hoverStop && i.stop === hoverStop));
   });
-  $.hit.addEventListener('pointerleave', () => { hoverStop = null; $.hit.style.cursor = ''; if (H() && H().hoverPlanAt) H().hoverPlanAt(null); });
+  $.hit.addEventListener('pointerleave', () => { labelItems.forEach((i) => i.el.classList.remove('is-hot')); hoverStop = null; $.hit.style.cursor = ''; if (H() && H().hoverPlanAt) H().hoverPlanAt(null); });
   $.hit.addEventListener('pointerup', (event) => {
     if (screen !== 'plan' || !gesture || gesture.moved || pointers.size > 1 || !H() || !H().hoverPlanAt) return;
     const stop = H().hoverPlanAt(event.clientX, event.clientY);
