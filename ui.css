@@ -7,7 +7,7 @@
 /* ---------- The old interface, out of sight ---------- */
 .legacy-ui, .loading, #markers, .hud-points, .tour-views, #tour-caption, #tour-hint, #tour-loading,
 .tour-still-back, .tour-still-title, .plan-fill, .tip, .leader, .room-card, .prompt, .flight-skip, .orbit-scrub,
-.guide-facts, .site-play, .sound-gate, .photoreal-switch, .sound-toggle, .drag-hint, .minimap, .res-menu, .landing, #cursor { display: none !important; }
+.guide-facts, .site-play, .sound-gate, .photoreal-switch, .sound-toggle, .drag-hint, .res-menu, .landing, #cursor { display: none !important; }
 .plan-shapes { pointer-events: none !important; }
 .plan-shapes polygon { fill: transparent !important; stroke: none !important; filter: none !important; transition: fill 0.4s ease, stroke 0.4s ease; }
 .plan-shapes polygon.hot { fill: rgba(255, 237, 156, 0.38) !important; stroke: #ffe27a !important; stroke-width: 2px !important; }
@@ -15,18 +15,18 @@
 html.wx-mist .plan-shapes polygon.hot { fill: transparent !important; }
 /* The doorways in a room, in the new interface's colours (2026-12-17, owner: "whatever you add back fits the new style"):
    a dark pill with the room's name and a yellow dot; pointed at, the pill turns yellow and the doorway fills with a yellow haze. */
-.tour-way-fog { fill: var(--yellow); }
-.tour-way-edge { stroke: var(--yellow-line); }
+.tour-way-fog { fill: #ffed9c; }
+.tour-way-edge { stroke: #ffe27a; }
 .tour-door, html[lang="ar"] .tour-door, .tour-doors-bottom .tour-door { gap: 9px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 999px; background: #24343c; border: 2px solid rgba(255, 255, 255, 0.9); color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); transition: background 0.2s ease, color 0.2s ease; }
 .tour-door .tour-door-name, html[lang="ar"] .tour-door .tour-door-name { position: static; transform: none; opacity: 1; clip-path: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: inherit; font-family: inherit; font-size: inherit; font-weight: inherit; letter-spacing: 0; text-transform: none; transition: none; }
-.tour-door::before { width: 11px; height: 11px; background: var(--yellow) !important; border: 0 !important; opacity: 1; box-shadow: 0 0 0 3px rgba(255, 237, 156, 0.35); }
-.tour-door.is-hot, .tour-door:hover, .tour-door:focus-visible { background: var(--yellow); border-color: var(--yellow); color: var(--ink-deep); }
-.tour-door.is-hot::before, .tour-door:hover::before, .tour-door:focus-visible::before { background: var(--ink) !important; box-shadow: none; }
+.tour-door::before { width: 11px; height: 11px; background: #ffed9c !important; border: 0 !important; opacity: 1; box-shadow: 0 0 0 3px rgba(255, 237, 156, 0.35); }
+.tour-door.is-hot, .tour-door:hover, .tour-door:focus-visible { background: #ffed9c; border-color: #ffed9c; color: #1c2a31; }
+.tour-door.is-hot::before, .tour-door:hover::before, .tour-door:focus-visible::before { background: #24343c !important; box-shadow: none; }
 .tour-door.is-soon { color: rgba(255, 255, 255, 0.6); }
 .tour-door.is-soon::before { background: rgba(255, 255, 255, 0.45); }
-.tour-doors-bottom { bottom: calc(150px + var(--safe-b)); }
-.tour-doors-bottom .tour-door.is-behind::before { color: var(--yellow); }
-.tour-doors-bottom .tour-door.is-behind:hover::before { color: var(--ink); }
+.tour-doors-bottom { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+.tour-doors-bottom .tour-door.is-behind::before { color: #ffed9c; }
+.tour-doors-bottom .tour-door.is-behind:hover::before { color: #24343c; }
 /* the room's name button lights with the room pointed at (2026-12-17, owner) */
 .stage { background: #1d1915; }
 html.wx-plan-on .stage { background: #d2d5d5; }
@@ -388,3 +388,19 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 @media (hover: hover) { .wx-label.is-go:hover { background: var(--yellow); color: var(--ink-deep); } .wx-label.is-go:hover::before { background: var(--ink); } }
 .wx-label.is-go.is-hot { background: var(--yellow); color: var(--ink-deep); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
 .wx-label.is-go.is-hot::before { background: var(--ink); }
+/* The minimap in a room (2026-12-17, owner: "bring back the mini map"), in the new colours: a warm white card, the floor in
+   light blue-grey with charcoal walls, a charcoal dot with a yellow view cone; the rooms you can go to light yellow. */
+.minimap { left: calc(18px + env(safe-area-inset-left, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 7; padding: 7px 7px 8px; border-radius: 14px; background: #fbf4eb; border: 0; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.minimap, .minimap.is-open { background: #fbf4eb !important; border: 0 !important; }
+.minimap.is-open { transform: scale(1.7); }
+@media (max-height: 720px) { .minimap.is-open { transform: scale(1.35); } }
+.minimap-floor, html[lang="ar"] .minimap-floor { color: #24343c; text-shadow: none; font-family: 'Almarai', system-ui, sans-serif; font-weight: 800; letter-spacing: 0.08em; }
+.minimap-here { fill: rgba(36, 52, 60, 0.05); stroke: rgba(36, 52, 60, 0.45); }
+.minimap-target rect { fill: rgba(255, 237, 156, 0.45); stroke: #e8c94a; }
+.minimap-target.is-stair rect { fill: rgba(36, 52, 60, 0.55); }
+.minimap-target text { fill: #1c2a31; font-family: 'Almarai', system-ui, sans-serif; font-weight: 700; }
+.minimap-target.is-hot rect { fill: #ffed9c; }
+.minimap-dot { fill: #24343c; stroke: #fff; }
+.minimap-pulse { stroke: #24343c; }
+.minimap-label, html[lang="ar"] .minimap-label { background: #24343c; border: 0; border-radius: 999px; color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-weight: 700; letter-spacing: 0; text-transform: none; }
+@media (max-width: 760px) { .minimap, html.small .minimap { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); } }

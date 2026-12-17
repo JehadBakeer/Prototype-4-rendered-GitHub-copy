@@ -38,8 +38,8 @@
   svg.setAttribute('preserveAspectRatio', 'none');
   const defs = make('defs', {}, svg);
   const fade = make('radialGradient', { id: 'minimap-cone', cx: 0, cy: 0, r: MAP.cone, gradientUnits: 'userSpaceOnUse' }, defs);
-  make('stop', { offset: '0', 'stop-color': '#f6d9a2', 'stop-opacity': '0.85' }, fade);
-  make('stop', { offset: '1', 'stop-color': '#e6bd7c', 'stop-opacity': '0' }, fade);
+  make('stop', { offset: '0', 'stop-color': '#ffe27a', 'stop-opacity': '0.95' }, fade);
+  make('stop', { offset: '1', 'stop-color': '#ffed9c', 'stop-opacity': '0' }, fade);
   const here = make('rect', { class: 'minimap-here' }, svg);
   const targets = make('g', { class: 'minimap-targets' }, svg);
   const me = make('g', { class: 'minimap-me' }, svg);
@@ -83,13 +83,13 @@
     const spaces = spacesOf(level);
     const rects = [...spaces.map((s) => s.rect)];
     if (level > 0) rects.push([SHAFT.west, SHAFT.north, SHAFT.east, SHAFT.south]);
-    pen.fillStyle = '#4f4d48';
+    pen.fillStyle = '#dce6e9'; /* the new interface's colours (2026-12-17): light blue-grey floor, charcoal walls */
     rects.forEach(([w, n, e, s]) => pen.fillRect(w, n, e - w, s - n));
     /* Open spaces (terraces) a shade lighter, as they are outdoors. */
-    pen.fillStyle = '#5d5a55';
+    pen.fillStyle = '#eef2f3';
     spaces.filter((s) => s.open).forEach(({ rect: [w, n, e, s] }) => pen.fillRect(w, n, e - w, s - n));
     if (level > 0) {
-      pen.strokeStyle = '#c9a46a';
+      pen.strokeStyle = '#7b8a91';
       pen.lineWidth = 0.05;
       pen.beginPath();
       for (let z = SHAFT.north + 0.28; z < SHAFT.south - 0.1; z += 0.28) {
@@ -100,11 +100,11 @@
       pen.lineWidth = 0.08;
       pen.strokeRect(SHAFT.west, SHAFT.north, SHAFT.east - SHAFT.west, SHAFT.south - SHAFT.north);
     }
-    pen.strokeStyle = '#e6bd7c';
+    pen.strokeStyle = '#24343c';
     pen.lineWidth = 0.13;
     pen.lineJoin = 'miter';
     spaces.filter((s) => !s.open).forEach(({ rect: [w, n, e, s] }) => pen.strokeRect(w, n, e - w, s - n));
-    pen.strokeStyle = '#f7e3bb';
+    pen.strokeStyle = '#9aa5aa';
     pen.lineWidth = 0.07;
     spaces.filter((s) => s.open).forEach(({ rect: [w, n, e, s] }) => pen.strokeRect(w, n, e - w, s - n));
     plans[level] = canvas;
@@ -200,6 +200,7 @@
       group.addEventListener('click', (event) => {
         event.stopPropagation();
         box.classList.remove('is-open');
+        window.dispatchEvent(new CustomEvent('walk-door'));
         place.way.take();
       });
     });
