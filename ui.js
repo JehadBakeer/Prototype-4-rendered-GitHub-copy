@@ -765,7 +765,7 @@
     setScreen('rise');
     $.riseTitle.textContent = floorTitle(level);
     setBar(false);
-    caption(t('rising'), { kind: 'rise' });
+    /* no caption here (owner 12-18: remove the line that says what the camera does) */
     planCtx = { reason: 'guide', level, touched: false, back: null };
     userPlan = true;
     renderFoot();
