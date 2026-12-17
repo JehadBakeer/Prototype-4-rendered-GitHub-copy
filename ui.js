@@ -494,7 +494,10 @@
   };
   const afterFacade = () => {
     const h = H();
-    setTimeout(() => { try { h.keepRest(); } catch (error) { /* loading later is fine */ } }, 600);
+    /* The rest of the house (every film and picture, ~150 MB) only once the orbit film is in: started together they
+       shared the connection and the wait for the 360° tour grew (owner 12-17: "the loading was shorter before"). */
+    const rest = () => setTimeout(() => { try { h.keepRest(); } catch (error) { /* loading later is fine */ } }, 600);
+    if (window.SiteOrbitReady) window.SiteOrbitReady.then(rest, rest); else rest();
   };
   if (window.SiteReady) begin(); else window.addEventListener('site-ready', begin, { once: true });
 
