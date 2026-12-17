@@ -563,7 +563,7 @@
     const outline = soft && button ? [[button.yaw + 8, button.pitch + 10], [button.yaw - 8, button.pitch + 10], [button.yaw - 8, button.pitch - 10], [button.yaw + 8, button.pitch - 10]] : given;
     const name = LIVE_NAMES[label.toLowerCase()] || label;
     const element = Object.assign(document.createElement('button'), { type: 'button', className: `tour-door${soon ? ' is-soon' : ''}` });
-    element.addEventListener('click', (event) => { event.stopPropagation(); act(); });
+    element.addEventListener('click', (event) => { event.stopPropagation(); window.dispatchEvent(new CustomEvent('walk-door')); act(); });
     element.addEventListener('pointerdown', (event) => event.stopPropagation());
     if (bottom || !outline) {
       /* A way behind the stop's view sits in the bottom row with its name, as the live site's way outside. */

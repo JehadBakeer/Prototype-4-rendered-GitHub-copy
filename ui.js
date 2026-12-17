@@ -1859,6 +1859,8 @@
   window.addEventListener('walk-door', () => {
     const g = G();
     if (g && g.running) g.stop();
+    /* a paused guide holds the move films (walkthrough paused): the visitor's own move always plays */
+    if (W()) W().paused = false;
     clearCaption();
     paintMid();
   });
