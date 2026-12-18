@@ -2366,10 +2366,13 @@
         const all = Object.values(parts);
         const total2 = all.reduce((s, [, t]) => s + t, 0);
         if (total2) { window.SiteOrbitProgress = Math.min(1, all.reduce((s, [g]) => s + g, 0) / total2); window.dispatchEvent(new CustomEvent('site-orbit-load', { detail: window.SiteOrbitProgress })); }
+        /* REST: the start screen waits for the orbit too (owner 12-18: "make sure I wait until it's done loading at the
+           start of the site"): its bar is the opening (first third) then the orbit film and the model. */
+        if (REST && total2) { window.SiteLoadProgress = Math.min(0.99, 0.3 + 0.7 * window.SiteOrbitProgress); window.dispatchEvent(new CustomEvent('site-load', { detail: window.SiteLoadProgress })); }
       };
       const tellOpening = (got, total) => {
         if (!total) return;
-        window.SiteLoadProgress = Math.min(1, got / total);
+        window.SiteLoadProgress = Math.min(1, got / total) * (REST ? 0.3 : 1);
         window.dispatchEvent(new CustomEvent('site-load', { detail: window.SiteLoadProgress }));
       };
       let dragSrc = orbit.drag || 'orbit-drag.mp4';
@@ -2462,7 +2465,7 @@
       /* REST: the orbit films only start downloading once the house is on screen and its floors are ready. */
       /* Every floor's films (a few MB) kept first, so a floor never waits behind the orbit films. */
       if (REST) {
-        window.SiteLiveReady.then(() => startFilms());
+        startFilms();
       }
       window.SiteOrbitReady = (async () => {
         const [forwardUrl, dragUrl] = await films;

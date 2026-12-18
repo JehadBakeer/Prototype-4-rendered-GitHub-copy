@@ -616,7 +616,14 @@
     if (window.SiteRest) rest();
     else if (window.SiteOrbitReady) window.SiteOrbitReady.then(rest, rest); else rest();
   };
-  if (window.SiteReady) begin(); else window.addEventListener('site-ready', begin, { once: true });
+  /* With the rest view, Start waits for the orbit film as well (owner 12-18: "make sure I wait until it's done loading at
+     the start of the site"); two minutes at most, then it starts anyway. */
+  const beginWhenAll = () => {
+    if (!window.SiteRest || window.SiteOrbitLive) { begin(); return; }
+    window.addEventListener('site-orbit-live', begin, { once: true });
+    setTimeout(begin, 120000);
+  };
+  if (window.SiteReady) beginWhenAll(); else window.addEventListener('site-ready', beginWhenAll, { once: true });
 
   /* ---------- The 360 tour round the villa (boards 2 and 3) ---------- */
   let openingHeld = false;
