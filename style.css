@@ -7,6 +7,7 @@
 #tour-view, #tour-clips video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 #tour-clips video { opacity: 0; pointer-events: none; }
 #tour-clips video.on { opacity: 1; }
+#tour-clips video.flat { transition: opacity 0.45s ease; }
 #tour-caption { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); padding: 8px 18px; background: var(--hud-bg, var(--chip)); border: 1px solid var(--hud-edge, transparent); letter-spacing: 0.04em; opacity: 0; transition: opacity 0.4s; pointer-events: none; white-space: nowrap; }
 #tour-caption.on { opacity: 1; }
 #tour-hint { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); padding: 6px 14px; background: var(--chip); font-size: 13px; opacity: 0; transition: opacity 0.6s; pointer-events: none; }

@@ -223,9 +223,8 @@
      in place of the stop's own picture. Each was made level from the stop's eye, centred on the direction eye -> look
      (Panorama Render\js\stops.js), with yaw falling to the right as here, so its left edge is that direction + 180°. */
   const REAL_CAMERAS = {
-    dining: { eye: [4.2, 1.6, 3.5], look: [0.1, 1.05, 0.63] },
-    /* Family living's render was made 1.3 m from its stop, so it is left out (owner, 2026-12-09: only "the images that have the same pos"). */
-    outside: { eye: [2.0, 1.6, 23.5], look: [1.9, 3.2, 12.0] },
+    /* Dining and outside left out (2026-12-18): the photoreal ground floor set from the owner's email now is their own
+       picture (tour.json, photoreal: true), made from the stop's own view so its moves join it. */
     roofterrace: { eye: [2.0, 8.53, 5.7], look: [-1.6, 7.9, 9.9] },
   };
   /* On by default (2026-12-09, owner: "make the photo real the default option"); the switch turns it off. */
@@ -498,7 +497,7 @@
   /* Only once the panoramas are in the site's photoreal\ folder. */
   let realReady = false;
   /* (The site's server answers no HEAD request, so one picture is fetched whole; it is kept for when it is shown.) */
-  fileOf('photoreal/dining.jpg').then(() => { realReady = true; if (room && !busy) placeButtons(); }).catch(() => {});
+  fileOf('photoreal/roofterrace.jpg').then(() => { realReady = true; if (room && !busy) placeButtons(); }).catch(() => {});
   realButton.addEventListener('pointerdown', (event) => event.stopPropagation());
   realButton.addEventListener('click', async (event) => {
     event.stopPropagation();
@@ -884,6 +883,7 @@
   const CHAIN_OUT = 0.9;   // seconds at the end of a film played faster when another follows
   const CHAIN_IN = 0.6;    // seconds at the start of a film played faster when it follows another
   const CHAIN_CUT = 0.2;   // the still tail skipped, seconds
+  const FLAT_FADE = 450;   // ms, the photoreal (flat) moves fading in and out
   const playMove = async (link, { after = false, before = false } = {}) => {
     const clip = clipFor(link, view.yaw);
     const video = videoFor(clip.file);
@@ -911,6 +911,11 @@
     try {
       await start();
       if (!after) window.Sound && Sound.play('move', { seconds: video.duration || null });
+      /* The photoreal moves (2026-12-18, owner's email: "photo real version of some panoramas and transitions") are made
+         flat, 2:1, from the whole panorama to the whole next one, not from the view on screen; they fade in over the view
+         and out over the next stop's view instead of cutting. */
+      const flat = video.videoWidth / (video.videoHeight || 1) > 1.9;
+      video.classList.toggle('flat', flat);
       video.classList.add('on');
       motion = { link, clip, video };
       if (paused) video.pause();
@@ -941,6 +946,7 @@
          graphics put the new stop's picture on screen a few frames after it is drawn, so the film stays over it longer. */
       if (TOUCH) { await frame(); await frame(); await frame(); }
       video.classList.remove('on');
+      if (flat) await new Promise((done) => setTimeout(done, FLAT_FADE));
       video.pause();
     } catch (error) {
       console.warn(error);
@@ -1055,8 +1061,10 @@
          shots/phone/ instead (the size the photoreal ones already are). */
       /* And the moves between stops: 854 x 480 copies in moves/phone/ (24 MB instead of 71 MB, 2026-12-15, owner: a phone
          on a bad connection). */
-      if (PHONE) tour.links.forEach((link) => (link.clips || []).forEach((clip) => { if (/^moves\/[^/]+\.mp4$/.test(clip.file)) clip.file = clip.file.replace('moves/', 'moves/phone/'); }));
-      if (PHONE) Object.values(tour.rooms).forEach((stop) => { if (stop.image && /^shots\/[^/]+\.jpg$/.test(stop.image)) stop.image = stop.image.replace('shots/', 'shots/phone/'); });
+      /* (2026-12-18: the files sit in a folder per floor, 0-ground / 1-first / 2-roof; a stop whose picture is already
+         phone-sized, as the photoreal ground floor ones, names it in phoneImage and has no copy in shots/phone/.) */
+      if (PHONE) tour.links.forEach((link) => (link.clips || []).forEach((clip) => { if (/^moves\/(?!phone\/).+\.mp4$/.test(clip.file)) clip.file = clip.file.replace('moves/', 'moves/phone/'); }));
+      if (PHONE) Object.values(tour.rooms).forEach((stop) => { if (stop.phoneImage) stop.image = stop.phoneImage; else if (stop.image && /^shots\/(?!phone\/).+\.jpg$/.test(stop.image)) stop.image = stop.image.replace('shots/', 'shots/phone/'); });
       loading.classList.add('off');
       return tour;
     })(),

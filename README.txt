@@ -301,3 +301,16 @@ smoothness\: "before orbit keyframes", "before room card pop", "before freeze fi
   outlines, dots and mist line up (checked on each floor). The thin top strip the renders do not cover is mirrored.
   The floor flights still end on the old-style frame, then the plan picture takes over. Old pictures:
   Backups\Prototype 4 (rendered) 2026-12-12 before photoreal plans\plans\.
+
+2026-12-18 PHOTOREAL GROUND FLOOR + FILES BY FLOOR (owner's email "Wareef | Ground Floor - Photorealistic Test Package")
+  Panoramas   outside, hall, majlis, dining, courtyard, living, garden are now the photoreal ones (2048 x 1024, made from
+              the stops' own views; tour.json marks them photoreal and phoneImage = the same file, no phone copy).
+  Moves       outside->hall, hall->majlis, majlis->dining, dining->courtyard, courtyard->living, living->garden are the
+              photoreal clips (1774 x 888, 30 fps, flat 2:1: they start on the whole panorama and end on the next one), so
+              walkthrough.js fades them in and out (0.45 s) instead of cutting. Phone copies 854 x 428 in moves/phone/.
+  Folders     shots/, shots/phone/, moves/, moves/phone/, pictures/ and photos/ each hold 0-ground, 1-first, 2-roof
+              (a move goes in the floor it leaves from).
+  Removed     unused: 7 moves with no way any more (hall->courtyard, hall->living, living->courtyard, majlis->courtyard,
+              majlis->living, majlis->outside x2) and their phone copies, ui/facade.jpg, ui/opening-first.jpg, the old
+              path-traced photoreal/dining.jpg and photoreal/outside.jpg (photoreal/roofterrace.jpg stays, with its switch).
+              All are in git history.
