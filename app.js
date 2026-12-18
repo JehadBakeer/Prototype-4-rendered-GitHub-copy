@@ -2382,10 +2382,6 @@
       /* Phones on a slow connection (2026-12-15, owner: "reduce the loading time so that i can test it on a phone with a
          bad connection"): a phone gets light copies made for its screen: the orbit at 640 x 360 (7 MB instead of 47 MB)
          and every flight at 854 x 480 in flights/phone/ (6 MB instead of 31 MB); the films' frames and timing are the same. */
-      /* REST, computers and tablets (owner 12-18: "the site should be seamless ... the orbit already loaded from the start"):
-         one light orbit film, 1280 x 720, every frame of the 60 fps orbit, a key frame every 12 (13 MB instead of 162 MB),
-         loaded during the landing; the rest view itself stays the sharp still until the first drag. */
-      if (REST && !(window.SiteTouch && SiteTouch.small)) { orbit.video = 'orbit-light.mp4'; dragSrc = null; }
       if (window.SiteTouch && SiteTouch.small) {
         orbit.video = 'orbit-phone.mp4';
         if (flights) flights = JSON.parse(JSON.stringify(flights).replace(/"flights\/(?!phone\/)/g, '"flights/phone/'));
@@ -2394,10 +2390,16 @@
       const filmsGo = new Promise((go) => { startFilms = go; });
       /* REST: one film after the other, the drag copy first, and paused while the visitor is inside (fetchWhole calm). */
       const calm = REST ? () => openingOver && mode !== 'building' : null;
+      /* REST (owner 12-18: "make it like that again"): before Start only the 854 x 480 drag copy (a phone: its own light
+         copy) is waited for, and it turns the house on its own; the sharp 1600 x 900 film follows in the background, paused
+         while the visitor is inside, and takes over at a moment the orbit is not on screen (sharpen below). Same file names
+         as before, so a browser's saved copies are used again. */
+      let sharpLater = null;
       const films = REST ? filmsGo.then(async () => {
-        const dragUrl = dragSrc ? await fetchWhole(dragSrc, tell('drag'), calm).catch(() => null) : null;
-        const forwardUrl = await fetchWhole(orbit.video, tell('forward'), calm).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward'), calm).catch(() => 'orbit-drag.mp4') : orbit.video));
-        return [forwardUrl, dragUrl];
+        const first = dragSrc || orbit.video;
+        const firstUrl = await fetchWhole(first, tell('forward')).catch(() => (first === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward')).catch(() => 'orbit-drag.mp4') : first));
+        if (dragSrc) sharpLater = { url: orbit.video, dragUrl: firstUrl };
+        return [firstUrl, null];
       }) : filmsGo.then(() => Promise.all([
         fetchWhole(orbit.video, tell('forward')).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward')).catch(() => 'orbit-drag.mp4') : orbit.video)),
         dragSrc ? fetchWhole(dragSrc, tell('drag')).catch(() => null) : null,
@@ -2467,6 +2469,24 @@
       if (REST) {
         startFilms();
       }
+      /* The sharp orbit film in behind the drag copy: fetched once the visitor has started (paused inside), then put on
+         while the orbit is not on screen (the rest still or a plan or room is up): the drag copy becomes the drag film,
+         as on a computer before (dragReady), and the sharp one the film the house stands on. */
+      const sharpen = async ({ url, dragUrl }) => {
+        while (!openingOver) await wait(500);
+        const sharpUrl = await fetchWhole(url, () => {}, calm).catch(() => null);
+        if (!sharpUrl) return;
+        const hidden = () => !gliding && !drag && !turn.on && (restOnFlight || mode === 'floor' || mode === 'show');
+        while (!hidden()) await wait(300);
+        dragVideo.src = dragUrl;
+        video.src = sharpUrl;
+        await Promise.all([filmReady(video), filmReady(dragVideo)]);
+        while (!hidden()) await wait(300);
+        await holdAt(shownTime);
+        dragReady = dragVideo.readyState >= 2;
+        if (dragReady) dragVideo.requestVideoFrameCallback(onFrame(dragVideo));
+        video.requestVideoFrameCallback(onFrame(video));
+      };
       window.SiteOrbitReady = (async () => {
         const [forwardUrl, dragUrl] = await films;
         video.src = forwardUrl;
@@ -2490,6 +2510,7 @@
         window.SiteOrbitProgress = 1;
         window.dispatchEvent(new CustomEvent('site-orbit-load', { detail: 1 }));
         window.dispatchEvent(new CustomEvent('site-orbit-live'));
+        if (REST && sharpLater) sharpen(sharpLater);
         return true;
       })();
     } catch (error) {
