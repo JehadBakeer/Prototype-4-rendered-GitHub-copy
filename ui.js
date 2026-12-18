@@ -190,6 +190,7 @@
       <div class="wx-load-shows" data-el="loadShows" aria-hidden="true"></div>
       <div class="wx-load-brand"><b data-t="brand"></b><span>A28</span></div>
       <button class="wx-pill wx-load-lang" type="button" data-el="lang0"></button>
+      <div class="wx-load-device" data-el="deviceRow" role="group"></div>
       <div class="wx-load-track"><span class="wx-load-fill" data-el="loadFill"></span></div>
       <p data-el="loadText" role="status" aria-live="polite"></p>
       <p class="wx-load-fact" data-el="loadFact"></p>
@@ -290,6 +291,7 @@
   const paint = () => {
     root.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
     try { paintOrbitWait(); } catch (error) { /* not set up yet */ }
+    if (window.__paintDevice) window.__paintDevice();
     /* a circle like the other top buttons (owner 12-18: "same size of the circle and the icon inside") */
     $.lang.textContent = ar() ? 'EN' : 'ع';
     $.lang.title = t('lang');
@@ -504,6 +506,23 @@
      style"): the photoreal views drift and cross-fade with one fact each while the opening film loads; the Start button
      comes up once it is in. ---------- */
   $.load.style.backgroundImage = 'none';
+  /* Try the phone or tablet layout on a computer (owner 12-18): opens device.html, which frames the site at that size. */
+  (() => {
+    const inFrame = window.SiteTouch && SiteTouch.forced;
+    const now = inFrame || 'pc';
+    const NAMES = { pc: ['حاسوب', 'Computer'], tablet: ['جهاز لوحي', 'Tablet'], phone: ['جوال', 'Phone'] };
+    const paint = () => {
+      $.deviceRow.innerHTML = ['pc', 'tablet', 'phone'].map((d) => `<button type="button" data-device="${d}" class="${d === now ? 'is-on' : ''}" aria-pressed="${d === now}">${NAMES[d][ar() ? 0 : 1]}</button>`).join('');
+    };
+    paint();
+    window.__paintDevice = paint;
+    $.deviceRow.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-device]');
+      if (!b || b.dataset.device === now) return;
+      const target = b.dataset.device === 'pc' ? 'index.html' : `device.html?d=${b.dataset.device}`;
+      (window.top || window).location.href = new URL(target, location.href).href;
+    });
+  })();
   const SHOWS = ['landing/street.jpg', 'landing/dining.jpg', 'landing/roof.jpg'];
   const showEls = SHOWS.map((src) => { const el = document.createElement('i'); el.style.backgroundImage = `url("${src}")`; $.loadShows.append(el); return el; });
   let showAt = -1;
@@ -909,7 +928,7 @@
     const safeR = parseFloat(cs.getPropertyValue('--safe-r')) || 0;
     /* A computer (2026-12-17, owner: "make them fill the screen more, i dont want all that side bar on the desktop"):
        the card fills the screen and the tabs and buttons float over its top and bottom. */
-    const fill = matchMedia('(hover: hover) and (pointer: fine)').matches && vw >= 820;
+    const fill = !touch && matchMedia('(hover: hover) and (pointer: fine)').matches && vw >= 820;
     sideLayout = !fill && vw >= vh * 1.3 && vh < 620;
     $.plan.classList.toggle('is-side', sideLayout);
     $.plan.classList.toggle('is-fill', fill);
@@ -1724,7 +1743,7 @@
     return { level, space };
   };
   const fmt = (v) => num((Math.round(v * 10) / 10).toString());
-  const desk = () => matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 1000 && innerHeight >= 520;
+  const desk = () => !touch && matchMedia('(hover: hover) and (pointer: fine)').matches && innerWidth >= 1000 && innerHeight >= 520;
   const fillDetails = () => {
     if (!detailsEl) return;
     const w = W();

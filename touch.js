@@ -8,16 +8,21 @@
    2026-12-17: the old interface's tap texts, Back button, minimap taps and orbit drag hint left with that interface (owner's
    UI boards PDF: "remove and forget all the ui currently built"). */
 (() => {
+  /* Phone / tablet layout on a computer (owner 12-18: "at the landing page give me the option to use the phone/tablet
+     layout on pc"): device.html shows the site in a phone- or tablet-sized frame with ?device=phone|tablet, and the site
+     then takes itself for that device (touch layout, the phone's light films). */
+  const forced = (() => { try { return new URLSearchParams(location.search).get('device'); } catch (error) { return null; } })();
   const coarse = matchMedia('(pointer: coarse)').matches;
   const noHover = !matchMedia('(hover: hover)').matches;
-  const touch = coarse || (navigator.maxTouchPoints > 0 && noHover);
+  const touch = forced === 'phone' || forced === 'tablet' || (forced !== 'pc' && (coarse || (navigator.maxTouchPoints > 0 && noHover)));
   const shortSide = Math.min(screen.width, screen.height);
-  const small = touch && shortSide < 600;
-  window.SiteTouch = { touch, small };
+  const small = forced === 'phone' || (forced !== 'tablet' && touch && shortSide < 600);
+  window.SiteTouch = { touch, small, forced: forced === 'phone' || forced === 'tablet' ? forced : null };
   if (!touch) return;
 
   const html = document.documentElement;
   html.classList.add('touch');
+  if (window.SiteTouch.forced) html.classList.add('framed');
   if (small) html.classList.add('small');
   const meta = document.querySelector('meta[name="viewport"]');
   if (meta) meta.content = 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover';

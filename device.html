@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate">
+<title>Wareef - phone / tablet preview</title>
+<!-- The phone or tablet layout on a computer (owner 12-18: "at the landing page give me the option to use the phone/tablet
+     layout on pc so that i dont need them and a good connection to test"): the site in a frame of that device's size,
+     told by ?device= to take itself for it (touch layout, the phone's light films). -->
+<style>
+  html, body { margin: 0; height: 100%; background: #1d1915; color: #fff; font: 600 14px/1.2 system-ui, sans-serif; overflow: hidden; }
+  .bar { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); z-index: 2; }
+  .bar button { min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #fff; font: inherit; cursor: pointer; }
+  .bar button:hover { background: rgba(255, 255, 255, 0.14); }
+  .bar button.on { background: #fff; color: #24343c; }
+  .stage { position: absolute; inset: 56px 0 0; display: flex; align-items: center; justify-content: center; }
+  .device { position: relative; flex: none; border-radius: 28px; padding: 10px; background: #0b0b0b; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); transform-origin: center; }
+  iframe { display: block; border: 0; border-radius: 20px; background: #000; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button data-d="phone">Phone</button>
+  <button data-d="tablet">Tablet</button>
+  <button data-turn>Turn</button>
+  <button data-pc>Computer</button>
+</div>
+<div class="stage"><div class="device"><iframe allow="fullscreen; autoplay" title="Wareef"></iframe></div></div>
+<script>
+(() => {
+  const SIZES = { phone: [390, 844], tablet: [820, 1180] };
+  const q = new URLSearchParams(location.search);
+  let d = SIZES[q.get('d')] ? q.get('d') : 'phone';
+  let wide = q.get('o') === 'wide';
+  const frame = document.querySelector('iframe');
+  const box = document.querySelector('.device');
+  const fit = () => {
+    const [a, b] = SIZES[d];
+    const w = wide ? b : a;
+    const h = wide ? a : b;
+    frame.style.width = `${w}px`;
+    frame.style.height = `${h}px`;
+    const k = Math.min(1, (innerWidth - 40) / (w + 20), (innerHeight - 76) / (h + 20));
+    box.style.transform = `scale(${k})`;
+  };
+  const load = () => {
+    frame.src = `index.html?device=${d}${location.hash}`;
+    document.querySelectorAll('[data-d]').forEach((b) => b.classList.toggle('on', b.dataset.d === d));
+    history.replaceState(null, '', `device.html?d=${d}${wide ? '&o=wide' : ''}`);
+    fit();
+  };
+  document.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => { if (d !== b.dataset.d) { d = b.dataset.d; load(); } }));
+  document.querySelector('[data-turn]').addEventListener('click', () => { wide = !wide; history.replaceState(null, '', `device.html?d=${d}${wide ? '&o=wide' : ''}`); fit(); });
+  document.querySelector('[data-pc]').addEventListener('click', () => { location.href = 'index.html'; });
+  addEventListener('resize', fit);
+  load();
+})();
+</script>
+</body>
+</html>

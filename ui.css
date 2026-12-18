@@ -498,3 +498,10 @@ html[dir="rtl"] .wx-details.is-desk { inset: calc(78px + var(--safe-t)) auto cal
 .wx-iconbtn svg { width: 20px; height: 20px; flex: none; }
 .wx-iconbtn[data-el="infoBtn"] { font-size: 19px; line-height: 1; font-family: Georgia, 'Times New Roman', serif; font-style: italic; }
 .wx-langbtn { font-size: 16px; font-weight: 800; letter-spacing: 0.02em; }
+
+/* Landing: computer / tablet / phone layout (owner 12-18, to test the touch layouts on the laptop). */
+.wx-load-device { position: absolute; top: calc(18px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(43, 38, 33, 0.6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); pointer-events: auto; }
+.wx-load-device button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.wx-load-device button:hover { background: rgba(255, 255, 255, 0.14); }
+.wx-load-device button.is-on { background: #fff; color: #24343c; }
+html.touch .wx-load-device { display: none; } /* real touch devices, and inside device.html (it has its own bar) */
