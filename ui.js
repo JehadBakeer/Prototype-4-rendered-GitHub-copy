@@ -602,6 +602,12 @@
     const h = H();
     if (!h || h.busy || h.mode !== 'building') return;
     freeFrom = true;
+    /* The card laid out before the film, so the film lands exactly where the plan will sit (owner 12-18). */
+    planCtx = { reason: 'free', level, touched: true, back: null };
+    renderFoot();
+    pv = makeView(level, relayout(true));
+    pv.mix = 0;
+    applyPlan();
     await h.enterFloor(level);
   };
   let freeFrom = false;

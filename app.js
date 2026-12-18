@@ -179,8 +179,9 @@
   };
   const placedPlan = () => {
     if (!planView || !planView.box) return fullPlanPlace();
-    const t = planView.mix == null ? 1 : planView.mix;
-    return t >= 1 ? cardPlanPlace() : mix(fullPlanPlace(), cardPlanPlace(), smoother(clamp(t, 0, 1)));
+    /* The plan stays where the floor film lands (owner 12-18: "it settles then realigns"): the film ends on the card's
+       place itself, and only the card's rounded frame eases in around it (mix, drawPlan's clip). */
+    return cardPlanPlace();
   };
   const planPlace = placedPlan;
 
