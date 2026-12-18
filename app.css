@@ -2,7 +2,7 @@
    live.css, the live site's own styles. */
 /* The orbit film and its reverse, placed by app.js; the one turning the other way waits unseen (still drawn, so its frame
    is ready the moment it takes over). */
-.orbit-frame { position: absolute; overflow: hidden; pointer-events: none; }
+.orbit-frame { position: absolute; overflow: hidden; pointer-events: none; isolation: isolate; }
 .orbit-video { position: absolute; left: 0; top: 0; display: block; object-fit: fill; pointer-events: none; background: #1f160f; }
 .orbit-video::-webkit-media-controls { display: none !important; }
 .orbit-video.is-off { opacity: 0; }
