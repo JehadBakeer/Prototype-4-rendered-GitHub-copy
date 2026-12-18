@@ -1211,7 +1211,7 @@
         el.type = 'button';
         el.setAttribute('aria-label', t('goRoom', roomName(room.stop)));
         /* phones: a dot; the first tap opens its little window, the second (or the window) goes in */
-        el.addEventListener('click', () => { if (dotLabels() && popItem !== item) openPop(item); else goToRoom(room.stop); });
+        el.addEventListener('click', () => { if (popItem !== item) openPop(item); else goToRoom(room.stop); });
       } else el.setAttribute('aria-hidden', 'true');
       $.labels.append(el);
       return item;
@@ -1229,14 +1229,16 @@
   const openPop = (item) => {
     popItem = item;
     labelItems.forEach((i) => i.el.classList.toggle('is-picked', i === item));
-    pop.innerHTML = `<b>${roomName(item.stop)}</b><span>${ar() ? 'ادخل' : 'Go in'} ›</span>`;
+    const size = sizeOf(item.stop);
+    const sizeLine = size ? `${t('metres', fmt(size.small), fmt(size.big))}${ar() ? '، ' : ' · '}${t('about', num(size.area))}` : '';
+    pop.innerHTML = `<b>${roomName(item.stop)}</b>${sizeLine ? `<small>${sizeLine}</small>` : ''}<span class="wx-dotpop-go">${ar() ? 'ادخل الغرفة' : 'Go in'}</span>`;
     pop.hidden = false;
     if (!pop.parentNode) $.labels.append(pop);
     const h = H();
     if (h) paintLabels(h.planLevel, stageRect());
   };
   const closePop = () => { popItem = null; pop.hidden = true; labelItems.forEach((i) => i.el.classList.remove('is-picked')); };
-  document.addEventListener('pointerdown', (e) => { if (popItem && !e.target.closest('.wx-dotpop, .wx-label')) closePop(); }, true);
+  document.addEventListener('pointerdown', (e) => { if (popItem && !e.target.closest('.wx-dotpop, .wx-label') && e.target !== $.hit) closePop(); }, true);
   const paintLabels = (level, st) => {
     const h = H();
     if (labelsLevel !== level) buildLabels(level);
@@ -1431,7 +1433,18 @@
     if (screen !== 'plan' || !gesture || gesture.moved || pointers.size > 1 || !H() || !H().hoverPlanAt) return;
     const stop = H().hoverPlanAt(event.clientX, event.clientY);
     if (event.pointerType !== 'mouse') setTimeout(() => H() && H().hoverPlanAt(null), 700);
-    if (stop) { unlockAll(); goToRoom(stop); }
+    /* A room pressed anywhere opens its window (owner 12-18: "when I press the room, anywhere in the room, open a window
+       similar to the one before the UI revamp"); a second press on it, a double click, or the window's button goes in. */
+    if (!stop) { closePop(); return; }
+    unlockAll();
+    const item = labelItems.find((i) => i.stop === stop);
+    if (!item || (popItem && popItem.stop === stop)) { closePop(); goToRoom(stop); return; }
+    openPop(item);
+  });
+  $.hit.addEventListener('dblclick', (event) => {
+    if (screen !== 'plan' || !H() || !H().hoverPlanAt) return;
+    const stop = H().hoverPlanAt(event.clientX, event.clientY);
+    if (stop && !(acting)) { closePop(); goToRoom(stop); }
   });
   $.hit.addEventListener('pointerup', endPointer);
   $.hit.addEventListener('pointercancel', endPointer);
