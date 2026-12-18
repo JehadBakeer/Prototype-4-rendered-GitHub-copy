@@ -256,7 +256,10 @@
     fast = false;
     show(video);
     shownTime = wrapTime(t);
-    const ended = () => { requestAnimationFrame(() => requestAnimationFrame(hideDrag)); done(); };
+    /* The drag copy is taken off when the sharp film's frame is actually up (onFrame), not at 'seeked', which can come
+       before it is painted: hidden then, the sharp film's old frame showed for a moment (owner 12-18: "the screen blinks
+       between two orbit films"). A late fallback in case no new frame comes. */
+    const ended = () => { setTimeout(hideDrag, 1200); done(); };
     if (Math.abs(video.currentTime - shownTime) < 0.25 / orbit.fps && !video.seeking) { ended(); return; }
     video.currentTime = shownTime + 0.25 / orbit.fps;
     let finished = false;
@@ -473,7 +476,8 @@
   const RESUME_MS = 1500;
   const EASE_SECONDS = 2;
   let speed = 0;
-  const AUTO_TURN = false;
+  /* The slow turn by itself is back (owner 12-18: "bring back the auto orbit"), from the rest view once the orbit is in. */
+  const AUTO_TURN = true;
   let pending = 0;
   let resumeAt = 0;
   let last = performance.now();
@@ -568,7 +572,8 @@
            and the browser plays it straight through, picking up speed by its playback rate. */
         /* At rest, as the live site (2026-12-16, owner: "replace the orbit with the resting position at the end"): the film
            no longer turns on its own after the opening or a drag; dragging still turns it. AUTO_TURN brings the turn back. */
-        speed = !AUTO_TURN || now < resumeAt || !document.hasFocus() ? 0 : Math.min(1, speed + dt / EASE_SECONDS);
+        speed = !AUTO_TURN || now < resumeAt || !document.hasFocus() || (REST && (!orbitLive || !openingOver)) ? 0 : Math.min(1, speed + dt / EASE_SECONDS);
+        if (speed > 0 && restOnFlight) leaveRestStill();
         autoAt = null;
         if (speed > 0 && !scrubSeek.busy) { scrubLast = null; drive(speed); } else if (speed <= 0) drive(0);
       }
@@ -632,7 +637,7 @@
       if (!drag.moved && Math.abs(event.clientX - drag.x) > 6) {
         drag.moved = true;
         /* From the rest still (the opening's or a way-out film's last frame) to the orbit film on that same frame. */
-        if (restOnFlight) { restOnFlight = false; if (flights && flights.opening) shownTime = flights.opening.endTime; hideFlight(); }
+        if (restOnFlight) leaveRestStill();
         app.classList.add('dragging');
         setHover(null);
         if (orbitTour.on) orbitTour.paused = true;
@@ -1069,6 +1074,15 @@
   let restOnFlight = false;
   /* Leaving the rest view for something that needs the orbit film (the floor films start from its frame): wait for it,
      then swap the opening's last frame for the same frame of the orbit film. */
+  /* From the rest still to the orbit film under it (a drag, or the auto turn): the still fades off over a quarter second
+     rather than cutting, so the change of film does not blink (owner 12-18). */
+  const leaveRestStill = () => {
+    restOnFlight = false;
+    if (flights && flights.opening) shownTime = flights.opening.endTime;
+    const token = flightToken;
+    const fade = flightBox.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+    fade.onfinish = () => { fade.cancel(); if (token === flightToken && !restOnFlight) hideFlight(); };
+  };
   const leaveRest = async () => {
     if (!restOnFlight) return;
     if (!REST && window.SiteOrbitReady) await window.SiteOrbitReady;
@@ -1195,7 +1209,7 @@
     speed = 0;
     await frame();
     if (REST) { restOnFlight = true; shownTime = o.endTime; } else hideFlight();
-    resumeAt = 0;
+    resumeAt = performance.now() + RESUME_MS;
     busy = false;
     openingOver = true;
     syncOrbitButton();
