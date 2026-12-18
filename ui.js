@@ -199,7 +199,7 @@
     <header class="wx-top" data-el="top">
       <div class="wx-brand"><b data-t="brand"></b><span>A28</span></div>
       <div class="wx-tools">
-        <button class="wx-pill" type="button" data-el="lang"></button>
+        <button class="wx-iconbtn wx-langbtn" type="button" data-el="lang"></button>
         <button class="wx-iconbtn" type="button" data-el="full" hidden></button>
         <button class="wx-iconbtn" type="button" data-el="mute"></button>
         <button class="wx-iconbtn wx-gear" type="button" data-el="setBtn" aria-haspopup="true" aria-expanded="false"></button>
@@ -290,7 +290,10 @@
   const paint = () => {
     root.querySelectorAll('[data-t]').forEach((node) => { node.textContent = t(node.dataset.t); });
     try { paintOrbitWait(); } catch (error) { /* not set up yet */ }
-    $.lang.textContent = t('lang');
+    /* a circle like the other top buttons (owner 12-18: "same size of the circle and the icon inside") */
+    $.lang.textContent = ar() ? 'EN' : 'ع';
+    $.lang.title = t('lang');
+    $.lang.setAttribute('aria-label', t('lang'));
     $.lang.lang = ar() ? 'en' : 'ar';
     $.lang0.textContent = t('lang');
     $.lang0.lang = ar() ? 'en' : 'ar';
@@ -352,7 +355,7 @@
      stop or go through them, make that a switch"); kept for the next visit (walkthrough.js skipMoves). */
   /* Settings (owner 12-18: "a settings button, put in it the skip transitions and skip images and the speed the guide
      talks"): one gear in the top corner and in the room's top row; the moves switch moved in here. Kept for the next visit. */
-  const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.2 4.6l1.7 1.3-1.9 3.3-2-.8c-.6.5-1.2.8-1.9 1.1l-.3 2.1h-3.8l-.3-2.1c-.7-.3-1.3-.6-1.9-1.1l-2 .8-1.9-3.3 1.7-1.3a7 7 0 0 1 0-2.4L1.9 9.5l1.9-3.3 2 .8c.6-.5 1.2-.8 1.9-1.1L8.1 3.8h3.8l.3 2.1c.7.3 1.3.6 1.9 1.1l2-.8 1.9 3.3-1.7 1.3a7 7 0 0 1 0 2.4z" fill="currentColor"/></svg>';
+  const GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
   const SPEEDS = [0.75, 1, 1.25, 1.5];
   const switchRow = (key, label, on) => `<button type="button" class="wx-set-row" role="switch" aria-checked="${on}" data-set="${key}"><span>${label}</span><i class="wx-switch${on ? ' is-on' : ''}"><b></b></i></button>`;
   const paintMoves = () => {
