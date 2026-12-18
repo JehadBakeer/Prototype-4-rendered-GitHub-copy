@@ -199,9 +199,9 @@
     <header class="wx-top" data-el="top">
       <div class="wx-brand"><b data-t="brand"></b><span>A28</span></div>
       <div class="wx-tools">
-        <button class="wx-pill" type="button" data-el="mute"></button>
         <button class="wx-pill" type="button" data-el="lang"></button>
-        <button class="wx-pill" type="button" data-el="full" hidden></button>
+        <button class="wx-iconbtn" type="button" data-el="full" hidden></button>
+        <button class="wx-iconbtn" type="button" data-el="mute"></button>
         <button class="wx-iconbtn wx-gear" type="button" data-el="setBtn" aria-haspopup="true" aria-expanded="false"></button>
       </div>
     </header>
@@ -211,10 +211,10 @@
       <div class="wx-roomtop-row">
         <button class="wx-pill wx-floorbtn" type="button" data-el="floorBtn" aria-haspopup="true" aria-expanded="false"><span data-el="floorBtnText"></span>${ICON.chevron}</button>
         <div style="display:flex;gap:8px;align-items:center;pointer-events:auto">
-          <button class="wx-iconbtn wx-gear" type="button" data-el="setBtn2" aria-haspopup="true" aria-expanded="false"></button>
-          <button class="wx-pill" type="button" data-el="full2" hidden></button>
-          <button class="wx-iconbtn" type="button" data-el="muteRoom"></button>
           <button class="wx-iconbtn" type="button" data-el="infoBtn">i</button>
+          <button class="wx-iconbtn" type="button" data-el="full2" hidden></button>
+          <button class="wx-iconbtn" type="button" data-el="muteRoom"></button>
+          <button class="wx-iconbtn wx-gear" type="button" data-el="setBtn2" aria-haspopup="true" aria-expanded="false"></button>
         </div>
       </div>
       <h1 class="wx-roomname" data-el="roomName" aria-live="polite"></h1>
@@ -327,7 +327,12 @@
   const muted = () => { try { return localStorage.getItem(soundKey) === 'off'; } catch (error) { return false; } };
   const paintSound = () => {
     const off = muted();
-    $.mute.innerHTML = `${off ? ICON.soundOn : ICON.soundOff}<span>${off ? t('unmute') : t('mute')}</span>`;
+    /* Icons only, the same in every top row (owner 12-18: "remove the words, keep only the icons"; "the order of the top
+       buttons changes from the outside and in"). */
+    $.mute.innerHTML = off ? ICON.soundOff : ICON.soundOn;
+    $.mute.setAttribute('aria-label', off ? t('unmute') : t('mute'));
+    $.mute.title = off ? t('unmute') : t('mute');
+    $.muteRoom.title = off ? t('unmute') : t('mute');
     $.mute.setAttribute('aria-pressed', String(off));
     $.muteRoom.innerHTML = off ? ICON.soundOff : ICON.soundOn;
     $.muteRoom.setAttribute('aria-label', off ? t('unmute') : t('mute'));
@@ -390,7 +395,7 @@
   });
   $.settings.addEventListener('pointerdown', (e) => e.stopPropagation());
   $.settings.addEventListener('wheel', (e) => e.stopPropagation());
-  document.addEventListener('pointerdown', (e) => { if (!$.settings.hidden && !e.target.closest('.wx-gear')) closeSettings(); }, true);
+  document.addEventListener('pointerdown', (e) => { if (!$.settings.hidden && !e.target.closest('.wx-gear, .wx-settings')) closeSettings(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$.settings.hidden) { closeSettings(); e.stopPropagation(); } }, true);
   paintMoves();
 
@@ -399,7 +404,9 @@
   const paintFull = () => {
     [$.full, $.full2].forEach((b) => {
       b.hidden = !canFull;
-      b.innerHTML = `${ICON.full}<span>${isFull() ? t('fullOff') : t('full')}</span>`;
+      b.innerHTML = ICON.full;
+      b.title = isFull() ? t('fullOff') : t('full');
+      b.setAttribute('aria-label', b.title);
     });
   };
   const toggleFull = () => {
@@ -523,7 +530,7 @@
     const h = H();
     if (!w || !w.room || !h) return null;
     const part = g && g.running ? g.index : (g ? g.partOfStop(w.room) : -1);
-    return { stop: w.room, view: w.view, part, step: g && g.running ? g.step : 0, level: h.levelOfStop(w.room), wasPaused: !!(g && g.running && g.paused), at: Date.now() };
+    return { stop: w.room, view: w.view, part, step: g && g.running ? g.step : 0, level: h.levelOfStop(w.room), wasRunning: !!(g && g.running), wasPaused: !!(g && g.running && g.paused), at: Date.now() };
   };
   const remember = () => {
     const s = snapshot();
@@ -542,7 +549,7 @@
     if (h.opening.rising) return !!openingHeld;
     return !!(h.orbitTour.on && h.orbitTour.paused);
   };
-  const roomPaused = () => { const g = G(); return !g || !g.running || g.paused; };
+  const roomPaused = () => { const g = G(); return !g || !g.running || (g.paused && !g.resuming); };
   const paintMid = () => {
     const pausedO = orbitPaused();
     $.midOrbit.innerHTML = pausedO ? ICON.play : ICON.pause;
@@ -1196,16 +1203,28 @@
       if (on) item.el.style.transform = `translate(${px}px, ${py}px) translate(-50%, -50%)`;
     });
   };
-  /* A room picked on the plan: the guide takes the tour there and carries on from it. */
+  /* A room picked on the plan: straight in, the guide stays quiet (owner 12-18: "make the guide only autostart during
+     the guided walkthrough"); during a guided run on its own plan, the guide takes the tour there as before. */
   const goToRoom = (stop) => act(async () => {
     const g = G();
-    if (!g) return;
-    const index = g.partOfStop(stop);
-    if (index < 0) return;
+    const h = H();
+    if (!g || !h) return;
     closeAll();
+    const guided = planCtx.reason === 'guide' && g.running;
     planCtx.back = null;
-    g.start(index);
-    await wait(50);
+    if (guided) {
+      const index = g.partOfStop(stop);
+      if (index < 0) return;
+      g.start(index);
+      await wait(50);
+      return;
+    }
+    if (g.running) g.stop();
+    await untilFree();
+    await drawIn(stop);
+    await h.enterTour(stop);
+    focusStop = null;
+    paintMid();
   });
 
   /* Tabs */
@@ -1470,9 +1489,13 @@
     const g = G();
     if (!g) return;
     closeAll();
-    planCtx.back = null;
-    const index = g.firstOfFloor(level, { skipPlan: true });
+    /* The floor's tour starts with its plan talk, on the plan (owner 12-18: "the bottom middle button should start with
+       the floor plan guide, not into the first room"). */
+    const index = g.firstOfFloor(level);
     if (index < 0) return;
+    const onPlan = g.PARTS[index].plan !== undefined;
+    planCtx = onPlan ? { reason: 'guide', level, touched: false, back: null } : { ...planCtx, back: null };
+    if (onPlan) renderFoot();
     g.start(index);
     await wait(50);
   });
@@ -1502,7 +1525,7 @@
     focusStop = null;
     planCtx = { reason: 'guide', level: back.level, touched: false, back: null };
     if (g.running && g.index === back.part) { if (!back.wasPaused) g.resume(); }
-    else if (back.part >= 0) {
+    else if (back.part >= 0 && back.wasRunning) {
       g.start(back.part, { fromStep: back.step, keepView: true });
       if (back.wasPaused) setTimeout(() => G() && G().pause(), 30);
     }
@@ -1571,9 +1594,24 @@
     if (size) $.sizeChip.textContent = `${t('metres', fmt(size.small), fmt(size.big))}${ar() ? '، ' : ' · '}${t('about', num(size.area))}`;
     $.sizeChip.setAttribute('aria-label', `${t('details')}: ${$.sizeChip.textContent}`);
   };
+  /* Outside the guided walkthrough the guide waits: the play button glows for a few moments to offer him, and keeps
+     its own colour until the visitor first presses it (owner 12-18). */
+  let invitedAt = 0;
+  const invitePlay = () => {
+    const g = G();
+    $.midRoom.classList.toggle('is-first', !store.get('wareef-played'));
+    if (g && g.running) return;
+    $.midRoom.classList.remove('is-invite');
+    void $.midRoom.offsetWidth;
+    $.midRoom.classList.add('is-invite');
+    invitedAt = performance.now();
+    setTimeout(() => { if (performance.now() - invitedAt >= 4400) $.midRoom.classList.remove('is-invite'); }, 4500);
+  };
+  $.midRoom.addEventListener('click', () => { store.set('wareef-played', true); $.midRoom.classList.remove('is-first', 'is-invite'); });
   const enterRoomScreen = () => {
     setScreen('room');
     paintRoom();
+    setTimeout(invitePlay, 600);
     const w = W();
     if (!firstRoomShown && w && w.room === 'outside') {
       firstRoomShown = true;
@@ -1614,7 +1652,7 @@
       clearCaption('paused');
       return;
     }
-    if (g.paused) { g.resume(); clearCaption('paused'); }
+    if (g.paused && !g.resuming) { g.resume(); clearCaption('paused'); }
     else { g.pause(); remember(); caption(t('pausedCaption'), { kind: 'paused', ms: 4000, target: $.midRoom }); }
     paintMid();
   };
@@ -2006,7 +2044,11 @@
      one; give an indication that if I keep pinching it will leave the house, just like Instagram when I refresh chats;
      use the first bit of the animation out of the house"): with the plan at its smallest, pinching closed draws the way-out
      film's first moments along with the fingers; a big pinch (PULL) leaves, letting go before that springs back. */
-  const PULL = 45;
+  /* 12-18 owner ("the pull out by scroll or pinching isn't good: first, it should work only when the zoom is completely
+     out; then it should make you feel that a big pinch/scroll will take you out; if it's small it doesn't complete"): a
+     longer pull (PULL), the film follows with growing resistance, a gesture that began zoomed in never pulls, and the
+     wheel pulls the same way as the pinch. */
+  const PULL = 120;
   let pull = 0;
   let pullTimer = 0;
   let pullAnim = 0;
@@ -2026,7 +2068,7 @@
       h.leaveFrom(1);
       return;
     }
-    h.peekOut(pull / PULL);
+    { const k = pull / PULL; h.peekOut(k * (0.55 + 0.45 * k)); }
     /* let go: the film eases back and the plan is as it was */
     pullTimer = setTimeout(() => {
       const from = pull;
@@ -2035,11 +2077,11 @@
         const k = Math.min(1, (performance.now() - t0) / 260);
         pull = from * (1 - easeOut(k));
         const hh = H();
-        if (hh && hh.peekOut) hh.peekOut(pull / PULL);
+        if (hh && hh.peekOut) { const kk = pull / PULL; hh.peekOut(kk * (0.55 + 0.45 * kk)); }
         if (k < 1) pullAnim = requestAnimationFrame(back); else { pull = 0; if (hh && hh.peekOut) hh.peekOut(0); }
       };
       pullAnim = requestAnimationFrame(back);
-    }, 220);
+    }, 300);
   };
   let gestureZoom = 1;
   const wheelStep = (into) => {
@@ -2090,6 +2132,12 @@
       pinchSum = 0;
       wheelUntil = now + 100000;
       wheelStep(into);
+      return;
+    }
+    /* the wheel down on the plan pulls the way out like the pinch (only with the plan fully zoomed out) */
+    if (screen === 'plan' && pv && (dy > 0 || pull > 0)) {
+      if (gestureZoom > 1.01 || pv.zoom > 1.01) { wheelSum = 0; return; }
+      pullBy(dy * 0.45);
       return;
     }
     wheelSum += dy;
