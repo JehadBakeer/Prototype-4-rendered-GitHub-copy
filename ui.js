@@ -1000,8 +1000,18 @@
   const cardPad = () => (lastPad ? { ...lastPad } : null);
   const makeView = (level, box = cardBox || relayout(true)) => {
     const st = stageRect();
-    return { level, box: { x: box.x - st.left, y: box.y - st.top, w: box.w, h: box.h, r: box.r || 28 }, bounds: { ...boundsOf(level) }, zoom: 1, panX: 0, panY: 0, mix: 1, rot: planRot, pad: cardPad() };
+    const v = { level, box: { x: box.x - st.left, y: box.y - st.top, w: box.w, h: box.h, r: box.r || 28 }, bounds: { ...boundsOf(level) }, zoom: 1, panX: 0, panY: 0, mix: 1, rot: planRot, pad: cardPad() };
+    v.zoom = baseZoom(v);
+    return v;
   };
+  /* A phone held upright (owner 12-18: "look again at the reference PDF, notice the use of the side bars"): the boards'
+     plan fills the card's width with no bars beside it, so the plan opens zoomed to the card's width (the tall floor
+     can be dragged up and down); "Whole plan" still shows all of it. */
+  const baseZoom = (v) => {
+    if (!document.documentElement.classList.contains('small') || Math.abs(Math.sin(v.rot || 0)) < 0.5) return 1;
+    try { const at = placeOf({ ...v, zoom: 1, panX: 0, panY: 0 }); const k = (v.box.w * 0.98) / Math.max(1, at.ew); return Number.isFinite(k) ? clamp(k, 1, 1.5) : 1; } catch (error) { return 1; }
+  };
+  const homeZoom = () => (pv ? baseZoom(pv) : 1);
   const applyPlan = () => { const h = H(); if (h && pv) h.setPlanView({ ...pv, box: { ...pv.box }, bounds: { ...pv.bounds } }); };
   /* The engine's own placing (app.js cardPlanPlace), repeated here to aim the zoom. */
   const placeOf = (v) => {
@@ -1195,15 +1205,37 @@
       const el = document.createElement(go ? 'button' : 'span');
       el.className = `wx-label${go ? ' is-go' : ''}`;
       el.textContent = go ? roomName(room.stop) : num(tr(room.name));
+      const item = { el, uv: room.button, go, stop: room.stop };
       if (go) {
         el.type = 'button';
         el.setAttribute('aria-label', t('goRoom', roomName(room.stop)));
-        el.addEventListener('click', () => goToRoom(room.stop));
+        /* phones: a dot; the first tap opens its little window, the second (or the window) goes in */
+        el.addEventListener('click', () => { if (dotLabels() && popItem !== item) openPop(item); else goToRoom(room.stop); });
       } else el.setAttribute('aria-hidden', 'true');
       $.labels.append(el);
-      return { el, uv: room.button, go, stop: room.stop };
+      return item;
     });
+    closePop();
   };
+  /* Phones (owner 12-18: "too cramped, make them dots with the pop up windows like before"): the plan's room buttons are
+     dots; a tapped dot opens a small window with the room's name and "Go in" over it. */
+  const dotLabels = () => document.documentElement.classList.contains('small');
+  let popItem = null;
+  const pop = document.createElement('div');
+  pop.className = 'wx-dotpop';
+  pop.hidden = true;
+  pop.addEventListener('click', (e) => { e.stopPropagation(); if (popItem) { const stop = popItem.stop; closePop(); goToRoom(stop); } });
+  const openPop = (item) => {
+    popItem = item;
+    labelItems.forEach((i) => i.el.classList.toggle('is-picked', i === item));
+    pop.innerHTML = `<b>${roomName(item.stop)}</b><span>${ar() ? 'ادخل' : 'Go in'} ›</span>`;
+    pop.hidden = false;
+    if (!pop.parentNode) $.labels.append(pop);
+    const h = H();
+    if (h) paintLabels(h.planLevel, stageRect());
+  };
+  const closePop = () => { popItem = null; pop.hidden = true; labelItems.forEach((i) => i.el.classList.remove('is-picked')); };
+  document.addEventListener('pointerdown', (e) => { if (popItem && !e.target.closest('.wx-dotpop, .wx-label')) closePop(); }, true);
   const paintLabels = (level, st) => {
     const h = H();
     if (labelsLevel !== level) buildLabels(level);
@@ -1233,6 +1265,14 @@
       }
       item.el.style.display = on ? '' : 'none';
       if (on) item.el.style.transform = `translate(${px}px, ${py}px) translate(-50%, -50%)`;
+      if (item === popItem) {
+        if (!on) closePop();
+        else {
+          const pw = pop.offsetWidth || 160;
+          const x = clamp(px, (cardBox ? cardBox.x : 0) + pw / 2 + 6, (cardBox ? cardBox.x + cardBox.w : innerWidth) - pw / 2 - 6);
+          pop.style.transform = `translate(${x}px, ${py - 22}px) translate(-50%, -100%)`;
+        }
+      }
     });
   };
   /* A room picked on the plan: straight in, the guide stays quiet (owner 12-18: "make the guide only autostart during
@@ -1301,10 +1341,10 @@
     touchedPlan();
     switching = true;
     focusStop = null;
-    await tweenView({ zoom: 1, panX: 0, panY: 0 }, 250);
+    await tweenView({ zoom: homeZoom(), panX: 0, panY: 0 }, 250);
     await h.switchFloor(level);
     switching = false;
-    if (pv && pv.level !== h.planLevel) { pv.level = h.planLevel; await tweenView({ bounds: boundsOf(h.planLevel), zoom: 1, panX: 0, panY: 0 }, reduce ? 0 : 420); }
+    if (pv && pv.level !== h.planLevel) { pv.level = h.planLevel; await tweenView({ bounds: boundsOf(h.planLevel), zoom: homeZoom(), panX: 0, panY: 0 }, reduce ? 0 : 420); }
     paintTabs();
     renderFoot();
   };
@@ -1582,7 +1622,7 @@
     await h.planFromStop(lv);
     userPlan = false;
     renderFoot();
-    if (s && !reduce) await tweenView({ zoom: 1, panX: 0, panY: 0 }, 1000, easeInOut);
+    if (s && !reduce) await tweenView({ zoom: homeZoom(), panX: 0, panY: 0 }, 1000, easeInOut);
   });
   $.planBtn.addEventListener('click', () => openPlanFromRoom());
   $.troublePlan.addEventListener('click', () => { $.trouble.hidden = true; openPlanFromRoom(); });
@@ -2196,7 +2236,7 @@
   const guideZoomFrom = (stop) => { zoomFromStop = stop; };
   const guideZoomOut = async () => {
     if (!pv || screen !== 'plan') return;
-    await tweenView({ zoom: 1, panX: 0, panY: 0 }, reduce ? 0 : 1700, (k) => k * k * (3 - 2 * k));
+    await tweenView({ zoom: homeZoom(), panX: 0, panY: 0 }, reduce ? 0 : 1700, (k) => k * k * (3 - 2 * k));
     await wait(reduce ? 0 : 500);
   };
   window.SiteUIHooks = { beforeEnterFromPlan: (stop) => drawIn(stop), back, guideZoomFrom, guideZoomOut };

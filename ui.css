@@ -515,3 +515,14 @@ html.touch .wx-load-device { display: none; } /* real touch devices, and inside 
 .wx.wx-plan-tour[data-screen="plan"] .wx-bar-room .wx-room-ctrls { gap: 18px; }
 .wx.wx-plan-tour[data-screen="plan"] .wx-progress { display: none; }
 .wx.wx-plan-tour .wx-plan-foot [data-el="footMain"], .wx.wx-plan-tour .wx-plan-foot [data-el="footNote"], .wx.wx-plan-tour .wx-plan-foot [data-el="footAlt"] { visibility: hidden; }
+
+/* Phones: the plan's room buttons are dots, with a small window on tap (owner 12-18). */
+html.small .wx-label.is-go { width: 26px; height: 26px; min-height: 0; padding: 0; justify-content: center; gap: 0; border-radius: 50%; font-size: 0; color: transparent; overflow: visible; }
+html.small .wx-label.is-go::before { width: 10px; height: 10px; }
+html.small .wx-label.is-go::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
+html.small .wx-label.is-go.is-picked { background: #ffed9c; border-color: #24343c; }
+html.small .wx-label.is-go.is-picked::before { background: #24343c; }
+.wx-dotpop { position: absolute; left: 0; top: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 120px; max-width: 220px; padding: 10px 16px; border-radius: 16px; background: #fbf4eb; color: #24343c; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3); pointer-events: auto; cursor: pointer; text-align: center; animation: wx-pop 0.16s ease-out; }
+.wx-dotpop b { font-size: 15px; font-weight: 800; }
+.wx-dotpop span { font-size: 13px; font-weight: 700; color: #24343c; opacity: 0.75; }
+.wx-dotpop::after { content: ''; position: absolute; bottom: -6px; left: 50%; width: 12px; height: 12px; background: #fbf4eb; transform: translateX(-50%) rotate(45deg); }
