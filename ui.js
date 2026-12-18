@@ -632,11 +632,14 @@
     else if (window.SiteOrbitReady) window.SiteOrbitReady.then(rest, rest); else rest();
   };
   /* With the rest view, Start waits for the orbit film as well (owner 12-18: "make sure I wait until it's done loading at
-     the start of the site"); two minutes at most, then it starts anyway. */
+     the start of the site"). No time limit, as the old site (owner 12-18, phone: "the site started loading the orbit when
+     I'm in the resting spot, didn't we agree on making it load at the start"): the two-minute limit let Start show on a
+     slow connection with the orbit still coming in behind the rest view. Only if the orbit's loading itself fails does
+     Start show without it. */
   const beginWhenAll = () => {
     if (!window.SiteRest || window.SiteOrbitLive) { begin(); return; }
     window.addEventListener('site-orbit-live', begin, { once: true });
-    setTimeout(begin, 120000);
+    setTimeout(() => { if (window.SiteOrbitReady) window.SiteOrbitReady.catch(begin); }, 0);
   };
   if (window.SiteReady) beginWhenAll(); else window.addEventListener('site-ready', beginWhenAll, { once: true });
 
