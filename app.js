@@ -1146,6 +1146,9 @@
     if (!REST) await holding;
     opening.rising = false;
     opening.done = true;
+    /* The rest view stays on the opening's last frame (REST): the quiet loading (every room, walkthrough.js keepAll) is let
+       go here, not at hideFlight, which never comes (owner 12-18: "the transitions still load, they didn't before"). */
+    holdQuiet(false);
     speed = 0;
     await frame();
     if (REST) { restOnFlight = true; shownTime = o.endTime; } else hideFlight();
@@ -1162,6 +1165,9 @@
     opening.held = false;
     opening.rising = false;
     opening.done = true;
+    /* The rest view stays on the opening's last frame (REST): the quiet loading (every room, walkthrough.js keepAll) is let
+       go here, not at hideFlight, which never comes (owner 12-18: "the transitions still load, they didn't before"). */
+    holdQuiet(false);
     if (REST && o) {
       /* The rest view is the opening film's last frame. */
       busy = true;
