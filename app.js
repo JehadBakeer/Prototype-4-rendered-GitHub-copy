@@ -1106,23 +1106,43 @@
     await seekFlight(0);
     flightBox.style.opacity = '0';
     flightBox.hidden = false;
-    return new Promise((done) => {
+    return new Promise((finish) => {
       let first = true;
-      const onVideoFrame = (now, meta) => {
-        placeOpening();
-        if (first) { first = false; flightBox.style.opacity = '1'; window.dispatchEvent(new CustomEvent('site-opening')); }
-        if (meta.mediaTime >= FACADE_TIME - 0.5 / 60) { flightVideo.pause(); opening.held = true; done(true); return; }
-        flightVideo.requestVideoFrameCallback(onVideoFrame);
-      };
-      flightVideo.requestVideoFrameCallback(onVideoFrame);
-      flightVideo.play().catch(async () => {
-        /* Not allowed to play by itself (an iPhone in Low Power Mode): straight to the front of the house. */
+      let over = false;
+      let watch = 0;
+      const done = (v) => { if (over) return; over = true; clearInterval(watch); finish(v); };
+      const shown = () => { if (!first) return; first = false; flightBox.style.opacity = '1'; window.dispatchEvent(new CustomEvent('site-opening')); };
+      /* Not allowed to play by itself (an iPhone in Low Power Mode), or stuck: straight to the front of the house. */
+      const refused = async () => {
+        if (over) return;
+        flightVideo.pause();
         await seekFlight(FACADE_TIME);
         placeOpening();
         flightBox.style.opacity = '1';
         opening.held = true;
         done(true);
-      });
+      };
+      const onVideoFrame = (now, meta) => {
+        if (over) return;
+        placeOpening();
+        shown();
+        if (meta.mediaTime >= FACADE_TIME - 0.5 / 60) { flightVideo.pause(); opening.held = true; done(true); return; }
+        flightVideo.requestVideoFrameCallback(onVideoFrame);
+      };
+      flightVideo.requestVideoFrameCallback(onVideoFrame);
+      /* A safety net (owner 12-18, iPhone Safari: "freezes after I press Start"): the film's own clock is checked as well,
+         in case its frame calls never come; a film that has not moved after 2.5 s counts as refused. */
+      const began = performance.now();
+      watch = setInterval(() => {
+        if (over) return;
+        const t = flightVideo.currentTime;
+        if (t > 0.05) { placeOpening(); shown(); }
+        if (t >= FACADE_TIME - 0.5 / 60) { flightVideo.pause(); opening.held = true; done(true); return; }
+        if (t < 0.05 && performance.now() - began > 2500) refused();
+        else if (performance.now() - began > (FACADE_TIME + 4) * 1000) refused();
+      }, 120);
+      const p = flightVideo.play();
+      if (p && p.catch) p.catch(refused);
     });
   }
   /* The rise from the street to the orbit's view; the orbit film takes over on the frame it ends on. */
@@ -1133,15 +1153,38 @@
     opening.held = false;
     opening.rising = true;
     const holding = holdAt(o.endTime);
-    await new Promise((done) => {
+    await new Promise((finish) => {
+      let over = false;
+      let watch = 0;
+      const end = o.frames / 60;
+      const done = () => { if (over) return; over = true; clearInterval(watch); flightVideo.onended = null; finish(); };
+      /* Refused or stuck (iPhone Safari, owner 12-18): the rest view's frame put up straight away. */
+      const refused = async () => {
+        if (over) return;
+        flightVideo.pause();
+        await seekFlight(Math.max(0, end - 0.5 / 60));
+        placeOpening();
+        done();
+      };
       const onVideoFrame = (now, meta) => {
         placeOpening();
-        opening.progress = clamp((meta.mediaTime - FACADE_TIME) / Math.max(0.1, (o.frames / 60) - FACADE_TIME), 0, 1);
-        if (!flightVideo.ended && opening.rising) flightVideo.requestVideoFrameCallback(onVideoFrame);
+        opening.progress = clamp((meta.mediaTime - FACADE_TIME) / Math.max(0.1, end - FACADE_TIME), 0, 1);
+        if (!flightVideo.ended && opening.rising && !over) flightVideo.requestVideoFrameCallback(onVideoFrame);
       };
       flightVideo.requestVideoFrameCallback(onVideoFrame);
-      flightVideo.onended = () => { flightVideo.onended = null; done(); };
-      flightVideo.play().catch(() => done());
+      flightVideo.onended = done;
+      const from = flightVideo.currentTime;
+      const began = performance.now();
+      watch = setInterval(() => {
+        if (over) return;
+        const t = flightVideo.currentTime;
+        placeOpening();
+        if (flightVideo.ended || t >= end - 1 / 60) { done(); return; }
+        if (t - from < 0.05 && performance.now() - began > 2500) refused();
+        else if (performance.now() - began > (end - FACADE_TIME + 4) * 1000) refused();
+      }, 120);
+      const p = flightVideo.play();
+      if (p && p.catch) p.catch(refused);
     });
     if (!REST) await holding;
     opening.rising = false;
