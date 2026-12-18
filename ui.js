@@ -431,6 +431,7 @@
     if (screen === 'plan' && hintsSeen.planAuto) planAutoNow = false;
     screen = name;
     root.dataset.screen = name;
+    try { paintPlanBar(); } catch (error) { /* set up below */ }
     html.classList.toggle('wx-plan-on', name === 'plan' || name === 'rise-plan');
     if (name !== 'room') { closeMenu(); }
     if (W()) W().waysOff = name !== 'room';
@@ -586,9 +587,16 @@
     $.pausedPill.hidden = !(screen === 'room' && pausedR && capKind !== 'paused' && G() && G().running);
     $.pausedPill.textContent = t('pausedPill');
   };
+  /* On a floor's plan, once its tour is running, the start button gives way to the tour's own bar (back | play/pause |
+     next), as in the rooms; back on the plan with no tour running, the start button is there again (owner 12-18). */
+  const paintPlanBar = () => {
+    const g = G();
+    const on = screen === 'plan' && !!(g && g.running) && !sheet;
+    root.classList.toggle('wx-plan-tour', on);
+  };
   window.addEventListener('guide', (event) => {
     const d = event.detail || {};
-    if (d.type === 'state') paintMid();
+    if (d.type === 'state') { paintMid(); paintPlanBar(); }
     if (d.type === 'fact') {
       if (d.text) caption(d.value ? `<b>${d.value}</b> ${d.label}` : d.label, { kind: 'fact' });
       else clearCaption('fact');

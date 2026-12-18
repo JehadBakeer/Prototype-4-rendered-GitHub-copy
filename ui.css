@@ -505,3 +505,13 @@ html[dir="rtl"] .wx-details.is-desk { inset: calc(78px + var(--safe-t)) auto cal
 .wx-load-device button:hover { background: rgba(255, 255, 255, 0.14); }
 .wx-load-device button.is-on { background: #fff; color: #24343c; }
 html.touch .wx-load-device { display: none; } /* real touch devices, and inside device.html (it has its own bar) */
+
+/* The floor tour's bar on the plan (owner 12-18): shown over the plan card while the tour runs; the plan's own start
+   button and note step aside; the bar's "plan" button is not needed there. */
+.wx.wx-plan-tour[data-screen="plan"] .wx-bottom { opacity: 1; visibility: visible; pointer-events: none; z-index: 5; }
+.wx.wx-plan-tour[data-screen="plan"] .wx-bar-room { display: flex; pointer-events: auto; }
+.wx.wx-plan-tour[data-screen="plan"] .wx-bar-room .wx-planbtn, .wx.wx-plan-tour[data-screen="plan"] .wx-bar-room .wx-sep { display: none; }
+.wx.wx-plan-tour[data-screen="plan"] .wx-bar-room { width: auto; padding: 0 18px; }
+.wx.wx-plan-tour[data-screen="plan"] .wx-bar-room .wx-room-ctrls { gap: 18px; }
+.wx.wx-plan-tour[data-screen="plan"] .wx-progress { display: none; }
+.wx.wx-plan-tour .wx-plan-foot [data-el="footMain"], .wx.wx-plan-tour .wx-plan-foot [data-el="footNote"], .wx.wx-plan-tour .wx-plan-foot [data-el="footAlt"] { visibility: hidden; }
