@@ -413,7 +413,18 @@
     await untilFree(token);
     if (part.plan !== undefined) {
       if (h.mode === 'floor' && h.planLevel === part.plan) return;
-      if (h.mode === 'show') { await h.planFromStop(part.plan); }
+      if (h.mode === 'show') {
+        /* From the last room of a floor, out to that floor's plan first, then up to the next floor's (owner 12-18:
+           "when the guide finishes the kitchen for example he zooms out to the floor plan"). */
+        const w = W();
+        const here = w && w.room && h.levelOfStop ? h.levelOfStop(w.room) : null;
+        if (here != null && here !== part.plan && h.switchFloor) {
+          await h.planFromStop(here);
+          await untilFree(token);
+          await sleep(token, 1000);
+          await h.switchFloor(part.plan);
+        } else await h.planFromStop(part.plan);
+      }
       else if (h.mode === 'floor') { await h.goToOrbit(); await untilFree(token); await h.enterFloor(part.plan); }
       else await h.enterFloor(part.plan);
       await untilFree(token);

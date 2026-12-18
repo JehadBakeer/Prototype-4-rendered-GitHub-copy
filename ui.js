@@ -1273,21 +1273,6 @@
     switching = true;
     focusStop = null;
     await tweenView({ zoom: 1, panX: 0, panY: 0 }, 250);
-    /* Another floor: out of this floor the normal way, then into the next one (owner 12-18: "when going to the first or
-       second floor leave the floor plan normally then switch to the next floor"), not the floor-to-floor film. */
-    if (h.exitFloor && !reduce) {
-      const g = G();
-      if (g && g.running) g.stop();
-      planCtx.back = null;
-      h.exitFloor();
-      const t0 = performance.now();
-      while (performance.now() - t0 < 15000 && !(H().mode === 'building' && !H().busy)) await new Promise((done) => requestAnimationFrame(done));
-      switching = false;
-      if (H().mode === 'building') { if (screen !== 'rest') toRest(); await goFloor(level); }
-      paintTabs();
-      renderFoot();
-      return;
-    }
     await h.switchFloor(level);
     switching = false;
     if (pv && pv.level !== h.planLevel) { pv.level = h.planLevel; await tweenView({ bounds: boundsOf(h.planLevel), zoom: 1, panX: 0, panY: 0 }, reduce ? 0 : 420); }
