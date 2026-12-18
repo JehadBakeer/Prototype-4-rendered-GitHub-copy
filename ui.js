@@ -44,6 +44,8 @@
   const hintsSeen = store.get('wareef-hints-seen') || {};
   const seenHint = (key) => { hintsSeen[key] = true; store.set('wareef-hints-seen', hintsSeen); };
   let planAutoNow = !hintsSeen.planAuto; /* shown through the first guided plan only */
+  /* "Press play to continue the tour" by the play button: the first pause only, ever (owner 12-18). */
+  const pausedTip = (opts) => { if (hintsSeen.paused) return; seenHint('paused'); caption(t('pausedCaption'), opts); };
 
   /* ---------- Words (the boards' own, in Arabic; English beside them) ---------- */
   const TEXT = {
@@ -808,7 +810,7 @@
     else if (h.orbitTour.on) h.orbitTour.pause(pause);
     else return;
     if (g) { if (pause) g.pause(); else g.resume(); }
-    if (pause) caption(t('pausedCaption'), { ms: 4000, kind: 'paused', target: $.midOrbit });
+    if (pause) pausedTip( { ms: 4000, kind: 'paused', target: $.midOrbit });
     else clearCaption('paused');
     if (capKind === 'hint' && capTarget === $.midOrbit) clearCaption('hint');
     paintMid();
@@ -830,7 +832,7 @@
     if (screen !== 'orbit') return;
     const g = G();
     if (g && !g.paused) g.pause();
-    if (capKind !== 'paused') caption(t('pausedCaption'), { ms: 4000, kind: 'paused', target: $.midOrbit });
+    if (capKind !== 'paused') pausedTip( { ms: 4000, kind: 'paused', target: $.midOrbit });
     paintMid();
   });
   window.addEventListener('site-orbit-done', () => { if (screen === 'orbit') showPreview(); });
@@ -1660,7 +1662,7 @@
       return;
     }
     if (g.paused && !g.resuming) { g.resume(); clearCaption('paused'); }
-    else { g.pause(); remember(); caption(t('pausedCaption'), { kind: 'paused', ms: 4000, target: $.midRoom }); }
+    else { g.pause(); remember(); pausedTip( { kind: 'paused', ms: 4000, target: $.midRoom }); }
     paintMid();
   };
   $.midRoom.addEventListener('click', toggleRoom);
@@ -1687,7 +1689,7 @@
     if (g && g.running && !g.paused) {
       g.pause();
       remember();
-      caption(t('pausedCaption'), { kind: 'paused', ms: 4000, target: $.midRoom });
+      pausedTip( { kind: 'paused', ms: 4000, target: $.midRoom });
     }
     if (capKind === 'hint' && !capTarget) clearCaption('hint');
     paintMid();
