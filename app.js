@@ -249,11 +249,16 @@
   /* The forward film, still, on time t (for the flights, which start and end on known frames). */
   /* The drag copy taken off once the sharp film's frame is up (its own frame callback does it, or two screen frames after
      the seek if the sharp film was already on that frame). */
-  /* The drag copy lies UNDER the sharp film and always shows (owner 12-18: "it still blinks when I stop dragging, the blink
-     is brownish"): while dragging the sharp film is taken off (is-off) to let the copy through, and when the turn stops it
-     comes back only once its own frame is painted; a sharp film with no frame yet is see-through, so the copy shows, never
-     the brown ground. hideDrag = put the sharp film back. */
-  const hideDrag = () => { if (!fast && video.classList.contains('is-off')) video.classList.remove('is-off'); };
+  /* The drag copy lies OVER the sharp film while the hand turns it (owner 12-18: "the small film on top when there is
+     input, the big one otherwise"); the sharp film is never taken off, so if the copy has no picture for a moment the sharp
+     one shows through, never the empty ground. The copy goes off (is-off) two screen frames after the sharp film's own
+     frame is up, so that frame is surely on screen first. */
+  let dragOffSoon = false;
+  const hideDrag = () => {
+    if (fast || dragVideo.classList.contains('is-off') || dragOffSoon) return;
+    dragOffSoon = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => { dragOffSoon = false; if (!fast) dragVideo.classList.add('is-off'); }));
+  };
   const holdAt = (t) => new Promise((done) => {
     pauseFilms();
     switching = null;
@@ -459,7 +464,7 @@
   const onFrame = (film) => function frameUp(now, meta) {
     /* The sharp film's frames count unless the drag copy is in use; the copy's only while it is. */
     const counts = film === dragVideo ? fast : !fast;
-    if (film === dragVideo && fast && !video.classList.contains('is-off')) video.classList.add('is-off');
+    if (film === dragVideo && fast && dragVideo.classList.contains('is-off')) dragVideo.classList.remove('is-off');
     if (film === video && !fast) hideDrag();
     if (counts && !switching && (mode === 'building' || gliding)) {
       frameNo += 1;

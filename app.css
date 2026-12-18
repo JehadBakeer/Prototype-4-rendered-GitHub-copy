@@ -7,8 +7,8 @@
 .orbit-video::-webkit-media-controls { display: none !important; }
 .orbit-video.is-off { opacity: 0; }
 /* The sharp film over the drag copy, and see-through where it has no frame yet (owner 12-18: brown blink). */
-#orbit-drag-video { z-index: 0; }
-#orbit-video { z-index: 1; background: transparent; }
+#orbit-drag-video { z-index: 1; background: transparent; }
+#orbit-video { z-index: 0; }
 /* The plan's ground already blurred into a small picture (app.js bakeFill): no blur to redo each frame. */
 .plan-fill.baked { filter: none !important; }
 .app:not([data-mode="building"]) .orbit-frame { visibility: hidden; }
