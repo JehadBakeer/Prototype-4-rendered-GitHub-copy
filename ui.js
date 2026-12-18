@@ -576,7 +576,16 @@
     $.restHint.textContent = ar() ? `${t('orbitLoading')} ${num(p)}٪` : `${t('orbitLoading')} ${p}%`;
   });
   window.addEventListener('site-orbit-live', () => { if (screen === 'rest') $.restHint.textContent = t(touch ? 'restHintOrbitTouch' : 'restHintOrbit'); });
+  /* Fewer things on the rest view (owner 12-18: "too many UI elements"): the hint shows for a few seconds, then fades;
+     the floors are picked on the house itself (the floor buttons stay in the page for keyboards and screen readers). */
+  let hintTimer = 0;
+  const flashHint = () => {
+    $.restHint.classList.remove('is-gone');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => $.restHint.classList.add('is-gone'), 5000);
+  };
   const paintRest = () => {
+    flashHint();
     $.restHint.textContent = t(window.SiteOrbitLive ? (touch ? 'restHintOrbitTouch' : 'restHintOrbit') : (touch ? 'restHintTouch' : 'restHint'));
     $.restFloors.innerHTML = '';
     [0, 1, 2].forEach((level) => {

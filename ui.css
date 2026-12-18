@@ -455,3 +455,9 @@ html[dir="rtl"] .wx-details.is-desk { inset: calc(78px + var(--safe-t)) auto cal
   .wx-details.is-desk .wx-main, .wx-second { min-height: 46px; font-size: 14px; }
   .wx-details.is-desk .wx-details-lang { margin-top: 6px; }
 }
+
+/* Rest view, quieter (owner 12-18): the hint fades after a few seconds; floor buttons only for keyboards. */
+.wx-rest-hint { transition: opacity 0.8s ease; }
+.wx-rest-hint.is-gone { opacity: 0; pointer-events: none; }
+.wx-rest-floors { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wx-rest-floors:focus-within { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
