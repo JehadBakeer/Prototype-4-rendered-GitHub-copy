@@ -8,6 +8,11 @@
 (() => {
   const VOICE = 'guide/ar/'; /* the owner's second set of recordings (12-11 owner: "switch to the new voice"); the first set is in guide/ar-older/ */
   const PICTURE_SECONDS = 2.4;
+  /* Settings (owner 12-18: a settings button with "skip images and the speed the guide talks"): kept for the next visit. */
+  const pref = (key, fallback) => { try { const v = localStorage.getItem(key); return v == null ? fallback : v; } catch (error) { return fallback; } };
+  const keepPref = (key, value) => { try { localStorage.setItem(key, String(value)); } catch (error) { /* private window */ } };
+  let skipPictures = pref('wareef-pictures', 'on') === 'off';
+  let speed = Math.min(1.5, Math.max(0.75, Number(pref('wareef-speed', '1')) || 1));
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const frame = () => new Promise((done) => requestAnimationFrame(done));
   const H = () => window.SiteGuideHooks;
@@ -298,6 +303,8 @@
     alive(token);
     a.muted = voiceMuted;
     a.currentTime = from;
+    a.playbackRate = speed;
+    a.defaultPlaybackRate = speed;
     duck(true);
     /* Soft entrance (owner 12-12: "starts too sudden, it startles me", then "starts late, make it start at the very
        beginning"): he starts at once, fading up over 0.5 s at the start of a recording (0.3 s for later lines). */
@@ -332,7 +339,7 @@
     for (let i = 0; i < n; i += 1) {
       alive(token);
       h.openStill(i);
-      await sleep(token, PICTURE_SECONDS * 1000);
+      await sleep(token, (PICTURE_SECONDS * 1000) / speed);
     }
     h.closeStill();
   };
@@ -350,7 +357,7 @@
       h.openStill(index);
       last = performance.now();
     }
-    await sleep(token, Math.max(0, PICTURE_SECONDS * 1000 - (performance.now() - last)));
+    await sleep(token, Math.max(0, (PICTURE_SECONDS * 1000) / speed - (performance.now() - last)));
     h.closeStill();
   };
   /* A step plays its line; its turns are timed to the words and run one after another without holding the voice up (a
@@ -372,7 +379,8 @@
     (step.facts || []).forEach(([at, fact]) => {
       jobs.push((async () => { await untilAudio(token, part.file, step.from + at, line); if (fact) showFact(fact, part.plan != null); else clearFacts(); })());
     });
-    if (Array.isArray(step.pics)) jobs.push(timedPictures(token, part, step, step.pics, line));
+    if (skipPictures) { /* the visitor turned pictures off in Settings */ }
+    else if (Array.isArray(step.pics)) jobs.push(timedPictures(token, part, step, step.pics, line));
     else if (step.pics) jobs.push(showPictures(token));
     try { await Promise.all(jobs); } catch (error) { await Promise.allSettled(jobs); throw error; }
   };
@@ -547,9 +555,10 @@
     { t: 6.1, fact: { en: '~364 m²|Built area', ar: 'نحو ٣٦٤ م²|مساحة البناء' } },
     { t: 8.85, fact: { en: '4|Bedrooms', ar: '٤|غرف نوم' } },
     { t: 10.2, fact: { en: '8|Bathrooms', ar: '٨|دورات مياه' } },
+    /* One floor at a time, each passing to the next (owner 12-18: "make each floor light up sequentially"). */
     { t: 11.81, clearFacts: true, floors: [0] },
-    { t: 12.3, floors: [0, 1] },
-    { t: 12.84, floors: [0, 1, 2] },
+    { t: 12.55, floors: [1] },
+    { t: 13.3, floors: [2] },
     { t: 14.45, fact: { en: '|Inner courtyard', ar: '|فناء داخلي' }, floors: [] },
     { t: 15.6, clearFacts: true },
   ];
@@ -615,6 +624,10 @@
     get part() { return current >= 0 ? PARTS[current] : null; },
     get paused() { return paused; },
     get running() { return current >= 0; },
+    get skipPictures() { return skipPictures; },
+    set skipPictures(value) { skipPictures = !!value; keepPref('wareef-pictures', skipPictures ? 'off' : 'on'); },
+    get speed() { return speed; },
+    set speed(value) { speed = Math.min(1.5, Math.max(0.75, Number(value) || 1)); keepPref('wareef-speed', speed); if (speaking) { speaking.playbackRate = speed; speaking.defaultPlaybackRate = speed; } },
     get stops() { return PARTS.map((p) => p.stop).filter(Boolean); },
     get ended() { return ended; },
     get step() { return current >= 0 ? stepNow : 0; },

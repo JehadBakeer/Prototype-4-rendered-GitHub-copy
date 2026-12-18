@@ -202,14 +202,16 @@
         <button class="wx-pill" type="button" data-el="mute"></button>
         <button class="wx-pill" type="button" data-el="lang"></button>
         <button class="wx-pill" type="button" data-el="full" hidden></button>
+        <button class="wx-iconbtn wx-gear" type="button" data-el="setBtn" aria-haspopup="true" aria-expanded="false"></button>
       </div>
     </header>
+    <div class="wx-settings" data-el="settings" role="dialog" hidden></div>
     <div class="wx-rise-title" data-el="riseTitle" aria-live="polite"></div>
     <div class="wx-roomtop" data-el="roomTop">
       <div class="wx-roomtop-row">
         <button class="wx-pill wx-floorbtn" type="button" data-el="floorBtn" aria-haspopup="true" aria-expanded="false"><span data-el="floorBtnText"></span>${ICON.chevron}</button>
         <div style="display:flex;gap:8px;align-items:center;pointer-events:auto">
-          <button class="wx-pill wx-moves" type="button" role="switch" data-el="movesBtn"></button>
+          <button class="wx-iconbtn wx-gear" type="button" data-el="setBtn2" aria-haspopup="true" aria-expanded="false"></button>
           <button class="wx-pill" type="button" data-el="full2" hidden></button>
           <button class="wx-iconbtn" type="button" data-el="muteRoom"></button>
           <button class="wx-iconbtn" type="button" data-el="infoBtn">i</button>
@@ -343,13 +345,53 @@
   $.muteRoom.addEventListener('click', toggleSound);
   /* The moves between rooms on or off (2026-12-17, owner: "chose whether to skip the transitions and end up at the next
      stop or go through them, make that a switch"); kept for the next visit (walkthrough.js skipMoves). */
+  /* Settings (owner 12-18: "a settings button, put in it the skip transitions and skip images and the speed the guide
+     talks"): one gear in the top corner and in the room's top row; the moves switch moved in here. Kept for the next visit. */
+  const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8zm8.2 4.6l1.7 1.3-1.9 3.3-2-.8c-.6.5-1.2.8-1.9 1.1l-.3 2.1h-3.8l-.3-2.1c-.7-.3-1.3-.6-1.9-1.1l-2 .8-1.9-3.3 1.7-1.3a7 7 0 0 1 0-2.4L1.9 9.5l1.9-3.3 2 .8c.6-.5 1.2-.8 1.9-1.1L8.1 3.8h3.8l.3 2.1c.7.3 1.3.6 1.9 1.1l2-.8 1.9 3.3-1.7 1.3a7 7 0 0 1 0 2.4z" fill="currentColor"/></svg>';
+  const SPEEDS = [0.75, 1, 1.25, 1.5];
+  const switchRow = (key, label, on) => `<button type="button" class="wx-set-row" role="switch" aria-checked="${on}" data-set="${key}"><span>${label}</span><i class="wx-switch${on ? ' is-on' : ''}"><b></b></i></button>`;
   const paintMoves = () => {
-    const on = !(W() && W().skipMoves);
-    $.movesBtn.setAttribute('aria-checked', String(on));
-    $.movesBtn.innerHTML = `<span>${ar() ? 'الانتقالات' : 'Moves'}</span><i class="wx-switch${on ? ' is-on' : ''}"><b></b></i>`;
-    $.movesBtn.title = ar() ? (on ? 'إيقاف الانتقالات بين الغرف' : 'تشغيل الانتقالات بين الغرف') : (on ? 'Skip the moves between rooms' : 'Play the moves between rooms');
+    [$.setBtn, $.setBtn2].forEach((b) => { b.innerHTML = GEAR; b.title = ar() ? 'الإعدادات' : 'Settings'; b.setAttribute('aria-label', b.title); });
+    if ($.settings.hidden) return;
+    const g = G();
+    const w = W();
+    const sp = g ? g.speed : 1;
+    $.settings.innerHTML = `<h3>${ar() ? 'الإعدادات' : 'Settings'}</h3>`
+      + switchRow('moves', ar() ? 'الانتقال بين الغرف' : 'Moves between rooms', !(w && w.skipMoves))
+      + switchRow('pics', ar() ? 'صور الغرف أثناء الجولة' : 'Pictures in the tour', !(g && g.skipPictures))
+      + `<div class="wx-set-speed"><span>${ar() ? 'سرعة المرشد' : 'Guide speed'}</span><div>${SPEEDS.map((v) => `<button type="button" data-speed="${v}" class="${Math.abs(v - sp) < 0.01 ? 'is-on' : ''}" aria-pressed="${Math.abs(v - sp) < 0.01}">${ar() ? num(v) : v}×</button>`).join('')}</div></div>`;
   };
-  $.movesBtn.addEventListener('click', () => { if (W()) W().skipMoves = !W().skipMoves; paintMoves(); });
+  let setFrom = null;
+  const closeSettings = () => { if ($.settings.hidden) return; $.settings.hidden = true; [$.setBtn, $.setBtn2].forEach((b) => b.setAttribute('aria-expanded', 'false')); };
+  const openSettings = (from) => {
+    if (!$.settings.hidden && setFrom === from) { closeSettings(); return; }
+    setFrom = from;
+    $.settings.hidden = false;
+    from.setAttribute('aria-expanded', 'true');
+    const r = from.getBoundingClientRect();
+    const rtl = document.documentElement.dir === 'rtl';
+    $.settings.style.top = `${Math.round(r.bottom + 8)}px`;
+    $.settings.style.left = rtl ? `${Math.round(Math.max(8, r.left))}px` : '';
+    $.settings.style.right = rtl ? '' : `${Math.round(Math.max(8, innerWidth - r.right))}px`;
+    paintMoves();
+  };
+  $.setBtn.addEventListener('click', (e) => { e.stopPropagation(); openSettings($.setBtn); });
+  $.setBtn2.addEventListener('click', (e) => { e.stopPropagation(); openSettings($.setBtn2); });
+  $.settings.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const row = e.target.closest('[data-set]');
+    const sp = e.target.closest('[data-speed]');
+    const g = G();
+    const w = W();
+    if (row && row.dataset.set === 'moves' && w) w.skipMoves = !w.skipMoves;
+    if (row && row.dataset.set === 'pics' && g) g.skipPictures = !g.skipPictures;
+    if (sp && g) g.speed = Number(sp.dataset.speed);
+    paintMoves();
+  });
+  $.settings.addEventListener('pointerdown', (e) => e.stopPropagation());
+  $.settings.addEventListener('wheel', (e) => e.stopPropagation());
+  document.addEventListener('pointerdown', (e) => { if (!$.settings.hidden && !e.target.closest('.wx-gear')) closeSettings(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$.settings.hidden) { closeSettings(); e.stopPropagation(); } }, true);
   paintMoves();
 
   const canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !touch;
@@ -1031,10 +1073,14 @@
   /* The dot and its view cone (board 7), or the start ring (board 8). */
   const paintMarks = () => {
     const h = H();
-    const show = screen === 'plan' && pv && h && h.mode === 'floor' && (pv.mix == null || pv.mix > 0.98);
+    /* The room buttons come in WITH the plan (owner 12-18: "fix the timing on the icons in the plans"): the plan no
+       longer moves while the card settles, so they fade in as it settles instead of popping in after it. */
+    const show = screen === 'plan' && pv && h && h.mode === 'floor';
     if (!show) { $.marks.style.display = 'none'; $.markLabel.hidden = true; $.labels.style.display = 'none'; return; }
+    const fadeIn = pv.mix == null ? 1 : clamp(pv.mix / 0.6, 0, 1);
     $.marks.style.display = '';
     $.labels.style.display = '';
+    $.marks.style.opacity = $.labels.style.opacity = fadeIn >= 1 ? '' : String(fadeIn);
     const level = h.planLevel;
     const st = stageRect();
     paintLabels(level, st);
@@ -1205,6 +1251,21 @@
     switching = true;
     focusStop = null;
     await tweenView({ zoom: 1, panX: 0, panY: 0 }, 250);
+    /* Another floor: out of this floor the normal way, then into the next one (owner 12-18: "when going to the first or
+       second floor leave the floor plan normally then switch to the next floor"), not the floor-to-floor film. */
+    if (h.exitFloor && !reduce) {
+      const g = G();
+      if (g && g.running) g.stop();
+      planCtx.back = null;
+      h.exitFloor();
+      const t0 = performance.now();
+      while (performance.now() - t0 < 15000 && !(H().mode === 'building' && !H().busy)) await new Promise((done) => requestAnimationFrame(done));
+      switching = false;
+      if (H().mode === 'building') { if (screen !== 'rest') toRest(); await goFloor(level); }
+      paintTabs();
+      renderFoot();
+      return;
+    }
     await h.switchFloor(level);
     switching = false;
     if (pv && pv.level !== h.planLevel) { pv.level = h.planLevel; await tweenView({ bounds: boundsOf(h.planLevel), zoom: 1, panX: 0, panY: 0 }, reduce ? 0 : 420); }
@@ -1506,7 +1567,7 @@
     const level = room && H() ? H().levelOfStop(room) : currentLevel();
     $.floorBtnText.textContent = floorShort(level || 0);
     const size = screen === 'room' ? sizeOf(room) : null;
-    $.sizeChip.hidden = !size;
+    $.sizeChip.hidden = true; /* one info button only, the "i" (owner 12-18: "there are two infographic buttons, make only one, the icon") */
     if (size) $.sizeChip.textContent = `${t('metres', fmt(size.small), fmt(size.big))}${ar() ? '، ' : ' · '}${t('about', num(size.area))}`;
     $.sizeChip.setAttribute('aria-label', `${t('details')}: ${$.sizeChip.textContent}`);
   };

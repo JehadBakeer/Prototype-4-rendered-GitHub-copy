@@ -274,7 +274,12 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 .wx:not([data-screen="plan"]) .wx-plan { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.35s ease, visibility 0s linear 0.35s; }
 .wx[data-screen="plan"] .wx-bottom { opacity: 0; visibility: hidden; pointer-events: none; }
 .wx .wx-cta-360 { display: none; }
-.wx:not([data-screen="rest"]) .wx-rest { display: none; }
+/* Plan <-> outside without a jolt (owner 12-18: "make the transition of the UI from the plan to the outside less
+   startling"): the rest view's buttons and the top row fade in after the plan has faded out, instead of popping. */
+.wx-rest { transition: opacity 0.6s ease 0.35s, transform 0.6s ease 0.35s; }
+.wx:not([data-screen="rest"]) .wx-rest { opacity: 0; transform: translateY(8px); pointer-events: none; position: absolute; visibility: hidden; transition: none; }
+.wx-top { transition: opacity 0.5s ease 0.3s, visibility 0s; }
+.wx[data-screen="room"] .wx-top, .wx[data-screen="plan"] .wx-top, .wx[data-screen="rise"] .wx-top { transition: opacity 0.25s ease, visibility 0s linear 0.25s; }
 .wx[data-screen="rest"] .wx-progress, .wx[data-screen="descent"] .wx-progress { display: none; }
 .wx:not([data-screen="preview"]) .wx-preview { display: none; }
 .wx:not([data-screen="orbit"]) .wx-bar-orbit { display: none; }
@@ -461,3 +466,21 @@ html[dir="rtl"] .wx-details.is-desk { inset: calc(78px + var(--safe-t)) auto cal
 .wx-rest-hint.is-gone { opacity: 0; pointer-events: none; }
 .wx-rest-floors { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wx-rest-floors:focus-within { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+
+/* Settings (owner 12-18): gear in the top corner / room row, a small warm sheet with the tour's options. */
+.wx-gear svg { width: 20px; height: 20px; }
+.wx-tools .wx-gear { width: 40px; height: 40px; }
+.wx-settings { position: fixed; z-index: 60; width: 270px; padding: 14px; border-radius: 22px; background: var(--warm); color: var(--ink-deep); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28); pointer-events: auto; animation: wx-pop 0.18s ease-out; font-size: 15px; }
+.wx-settings h3 { margin: 2px 4px 10px; font-size: 16px; font-weight: 700; }
+.wx-set-row { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 6px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; text-align: start; }
+.wx-set-row:hover { background: rgba(36, 52, 60, 0.06); }
+.wx-set-row .wx-switch { position: relative; flex: none; display: inline-block; width: 38px; height: 22px; border-radius: 999px; background: rgba(36, 52, 60, 0.22); transition: background 0.2s ease; }
+.wx-set-row .wx-switch b { position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: inset-inline-start 0.2s ease; }
+.wx-set-row .wx-switch.is-on { background: #24343c; }
+.wx-set-row .wx-switch.is-on b { inset-inline-start: 19px; background: #ffed9c; }
+.wx-set-speed { padding: 10px 6px 4px; }
+.wx-set-speed > span { display: block; margin-bottom: 8px; }
+.wx-set-speed > div { display: flex; gap: 6px; }
+.wx-set-speed button { flex: 1; min-height: 36px; border: 0; border-radius: 999px; background: rgba(36, 52, 60, 0.08); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.wx-set-speed button:hover { background: rgba(36, 52, 60, 0.16); }
+.wx-set-speed button.is-on { background: #24343c; color: #ffed9c; }
