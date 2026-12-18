@@ -578,8 +578,12 @@
   /* ---------- Pause and resume (owner's PDF, board 6): the camera, the voice and the progress stop together; the
      visitor may look round; on resume the view goes back to the guide's way smoothly and carries on from the same
      moment of the room, without starting it again. ---------- */
+  /* Pressing pause while a resume is still turning the view back cancels that resume (owner 12-18: "using the play and
+     pause buttons multiple times breaks the voice": the pause was ignored and the voice went on under a paused screen). */
+  let resumeCancelled = false;
   const pause = () => {
-    if (paused) return;
+    if (paused && !resuming) return;
+    if (resuming) resumeCancelled = true;
     paused = true;
     if (speaking) speaking.pause();
     const w = W();
@@ -587,8 +591,12 @@
     sync();
   };
   const resume = async () => {
-    if (!paused || resuming) return resuming;
+    if (!paused) return resuming;
+    if (resuming) { resumeCancelled = false; const w0 = W(); if (w0) w0.paused = false; return resuming; }
     resuming = (async () => {
+      /* Let `resuming` be set before this ends: a resume with no turn to make ended at once, cleared `resuming` before it
+         was assigned, and left it set for good, so every later pause/play went wrong (owner 12-18). */
+      await Promise.resolve();
       const w = W();
       const h = H();
       if (w) w.paused = false;
@@ -596,7 +604,14 @@
       if (w && pausedView && h && h.mode === 'show' && !looking) {
         const v = w.view;
         const off = Math.abs(((v.yaw - pausedView.yaw + 540) % 360) - 180) + Math.abs(v.pitch - pausedView.pitch);
-        if (off > 1.5) await w.look(pausedView.yaw, pausedView.pitch, Math.min(1.2, 0.6 + off / 120));
+        if (off > 1.5) await Promise.race([w.look(pausedView.yaw, pausedView.pitch, Math.min(1.2, 0.6 + off / 120)), new Promise((done) => setTimeout(done, 1600))]);
+      }
+      if (resumeCancelled) {
+        resumeCancelled = false;
+        if (w) w.paused = true;
+        resuming = null;
+        sync();
+        return;
       }
       pausedView = null;
       paused = false;
@@ -623,6 +638,7 @@
     get index() { return current; },
     get part() { return current >= 0 ? PARTS[current] : null; },
     get paused() { return paused; },
+    get resuming() { return !!resuming && !resumeCancelled; },
     get running() { return current >= 0; },
     get skipPictures() { return skipPictures; },
     set skipPictures(value) { skipPictures = !!value; keepPref('wareef-pictures', skipPictures ? 'off' : 'on'); },
