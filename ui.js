@@ -1008,7 +1008,8 @@
      plan fills the card's width with no bars beside it, so the plan opens zoomed to the card's width (the tall floor
      can be dragged up and down); "Whole plan" still shows all of it. */
   const baseZoom = (v) => {
-    if (!document.documentElement.classList.contains('small') || Math.abs(Math.sin(v.rot || 0)) < 0.5) return 1;
+    /* Owner 12-18 after trying it: "I want to see the whole plan on one screen": the plan opens whole again. */
+    if (true) return 1;
     try { const at = placeOf({ ...v, zoom: 1, panX: 0, panY: 0 }); const k = (v.box.w * 0.98) / Math.max(1, at.ew); return Number.isFinite(k) ? clamp(k, 1, 1.5) : 1; } catch (error) { return 1; }
   };
   const homeZoom = () => (pv ? baseZoom(pv) : 1);
