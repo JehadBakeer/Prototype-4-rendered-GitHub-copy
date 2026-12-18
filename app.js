@@ -596,7 +596,15 @@
      for a jump, so the turn by hand (jumps in a still film) did nothing. On touch screens each orbit film is started
      and stopped once inside a tap (the Play button, or the first touch on the orbit), which lets it play and jump from then on. */
   let filmsUnlocked = false;
+  let flightUnlocked = false;
   const unlockFilms = () => {
+    /* The flight player too (owner 12-18, phone: "the site doesn't play, it shows a still image and voice"): the opening
+       is started after a few waits, outside the Start tap, which a phone in Low Power Mode refuses; started and stopped
+       once inside the tap, it may play from then on. */
+    if (!flightUnlocked && window.SiteTouch && SiteTouch.touch && flightVideo.getAttribute('src') && flightVideo.paused) {
+      flightUnlocked = true;
+      try { const p = flightVideo.play(); flightVideo.pause(); if (p && p.catch) p.catch(() => {}); } catch (error) { flightUnlocked = false; }
+    }
     if (filmsUnlocked || !(window.SiteTouch && SiteTouch.touch)) return;
     filmsUnlocked = true;
     [video, dragVideo].forEach((film) => {
