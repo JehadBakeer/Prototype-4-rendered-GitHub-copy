@@ -1300,6 +1300,7 @@
     paintTabs();
     renderFoot();
   };
+  let zoomFromStop = null;
   window.addEventListener('site-plan', (event) => {
     const level = event.detail;
     if (!['plan', 'rise', 'room'].includes(screen)) return;
@@ -1307,6 +1308,11 @@
     else if (pv.level !== level) {
       if (switching) { pv.level = level; }
       else { const keep = pv.mix; pv = makeView(level); pv.mix = keep == null ? 1 : keep; applyPlan(); }
+    }
+    if (zoomFromStop && pv) {
+      const s = stopUV(zoomFromStop);
+      if (s && s.level === level) { const target = centredOn(pv, s.uv, 2.5); Object.assign(pv, { zoom: target.zoom, panX: target.panX, panY: target.panY }); applyPlan(); }
+      zoomFromStop = null;
     }
     if (!userPlan && !switching) planCtx = { reason: 'guide', level, touched: false, back: null };
     paintTabs();
@@ -2177,6 +2183,14 @@
     paintMid();
   });
 
-  window.SiteUIHooks = { beforeEnterFromPlan: (stop) => drawIn(stop), back };
+  /* The guide's way to the next floor (owner 12-18: "from the kitchen to the other floor it didn't zoom out fully first"):
+     the plan comes in close on the room he leaves, then zooms out to the whole floor before the switch. */
+  const guideZoomFrom = (stop) => { zoomFromStop = stop; };
+  const guideZoomOut = async () => {
+    if (!pv || screen !== 'plan') return;
+    await tweenView({ zoom: 1, panX: 0, panY: 0 }, reduce ? 0 : 1700, (k) => k * k * (3 - 2 * k));
+    await wait(reduce ? 0 : 500);
+  };
+  window.SiteUIHooks = { beforeEnterFromPlan: (stop) => drawIn(stop), back, guideZoomFrom, guideZoomOut };
   paint();
 })();

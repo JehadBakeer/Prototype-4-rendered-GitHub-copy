@@ -419,9 +419,12 @@
         const w = W();
         const here = w && w.room && h.levelOfStop ? h.levelOfStop(w.room) : null;
         if (here != null && here !== part.plan && h.switchFloor) {
+          const ui = window.SiteUIHooks;
+          if (ui && ui.guideZoomFrom) ui.guideZoomFrom(w.room);
           await h.planFromStop(here);
           await untilFree(token);
-          await sleep(token, 1000);
+          if (ui && ui.guideZoomOut) await ui.guideZoomOut(); else await sleep(token, 1000);
+          alive(token);
           await h.switchFloor(part.plan);
         } else await h.planFromStop(part.plan);
       }
