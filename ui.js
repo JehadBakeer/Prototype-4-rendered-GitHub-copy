@@ -40,6 +40,11 @@
     drop(key) { try { localStorage.removeItem(key); } catch (error) { /* private window */ } },
   };
 
+  /* The guide's hints show once per visitor, ever (owner 12-18: "make the hint for playing the guide show once on the site"). */
+  const hintsSeen = store.get('wareef-hints-seen') || {};
+  const seenHint = (key) => { hintsSeen[key] = true; store.set('wareef-hints-seen', hintsSeen); };
+  let planAutoNow = !hintsSeen.planAuto; /* shown through the first guided plan only */
+
   /* ---------- Words (the boards' own, in Arabic; English beside them) ---------- */
   const TEXT = {
     brand: ['وريف', 'Wareef'],
@@ -367,6 +372,7 @@
   let screen = 'loading';
   const setScreen = (name) => {
     if (screen === name) return;
+    if (screen === 'plan' && hintsSeen.planAuto) planAutoNow = false;
     screen = name;
     root.dataset.screen = name;
     html.classList.toggle('wx-plan-on', name === 'plan' || name === 'rise-plan');
@@ -1340,7 +1346,8 @@
       main = t('startFloor', level);
       footAction = () => startFloor(level);
     } else if (planCtx.reason === 'guide' && level === planCtx.level) {
-      note = planCtx.touched ? t('planTouched') : t('planAuto');
+      note = planCtx.touched ? t('planTouched') : (planAutoNow ? t('planAuto') : '');
+      if (planAutoNow) seenHint('planAuto');
       main = planCtx.touched ? t('planStart') : t('startFloor', level);
       footAction = () => startFloor(level);
     } else if (back && level === back.level) {
@@ -1477,7 +1484,7 @@
   /* ---------- Rooms (boards 5 and 6) ---------- */
   let firstRoomShown = false;
   let dragHinted = false;
-  let nextHinted = false;
+  let nextHinted = !!hintsSeen.next;
   const currentLevel = () => { const h = H(); const w = W(); return h && w && w.room ? h.levelOfStop(w.room) : (pv ? pv.level : 0); };
   const shownRoom = () => {
     const w = W();
@@ -1532,6 +1539,7 @@
     if (!part || !part.stop || nextHinted || screen !== 'room') return;
     if (g && index === g.firstOfFloor(0, { skipPlan: true })) {
       nextHinted = true;
+      seenHint('next');
       caption(t('nextHint'), { kind: 'hint', ms: 4200, target: $.nextBtn });
     }
   };
