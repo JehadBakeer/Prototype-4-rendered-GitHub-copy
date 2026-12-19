@@ -2189,6 +2189,8 @@
   const wheelStep = (into) => {
     const h = H();
     if (!h) return;
+    /* Going in by pinch or scroll is off (owner 12-19: "remove pinch or scroll to go in"): only out remains. */
+    if (into) return;
     unlockAll();
     if (screen === 'rest') {
       if (into && !h.busy) goFloor(h.hoverLevel != null ? h.hoverLevel : 0);
