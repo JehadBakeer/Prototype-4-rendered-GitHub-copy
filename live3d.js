@@ -846,17 +846,20 @@
       aspect: { value: (room.size[0] / room.size[1]) },
       grow: { value: 0 },
       fade: { value: 0 },
+      /* evens the rooms out (tools/fog publish): the film's fog thickened or thinned as optical depth */
+      gain: { value: room.gain || 1 },
       sRange: { value: new THREE.Vector2(1, 3) },
     },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4((modelMatrix * vec4(position, 1.0)).xy, 0.0, 1.0); }',
     fragmentShader: `
-      uniform sampler2D film; uniform vec4 plane; uniform vec2 centre; uniform float aspect; uniform float grow; uniform float fade; uniform vec2 sRange;
+      uniform sampler2D film; uniform vec4 plane; uniform vec2 centre; uniform float aspect; uniform float grow; uniform float fade; uniform float gain; uniform vec2 sRange;
       varying vec2 vUv;
       const vec3 STEEL = vec3(0.3686, 0.5608, 0.6510); /* #5E8FA6 */
       void main() {
         float down = 1.0 - vUv.y;
         float a = texture2D(film, vec2(vUv.x, 1.0 - down * plane.x)).g;
         if (a < 0.004) discard;
+        a = 1.0 - pow(1.0 - min(a, 0.995), gain);
         float s = texture2D(film, vec2(vUv.x * plane.w, 1.0 - plane.y - clamp(down, 0.01, 0.99) * plane.z)).g;
         /* rolling in from the room's middle, the front following the fog's own billows */
         float r = length((vUv - centre) * vec2(aspect, 1.0)) / max(aspect, 1.0);
