@@ -1714,7 +1714,8 @@
     paintRoom();
     setTimeout(invitePlay, 600);
     const w = W();
-    if (!firstRoomShown && w && w.room === 'outside') {
+    /* No "we start at the front door" tooltip outside (owner 12-19: "in the outside remove the tooltip"). */
+    if (false && !firstRoomShown && w && w.room === 'outside') {
       firstRoomShown = true;
       setBar(false);
       caption(t('startDoor'), { kind: 'intro', ms: 3200 });

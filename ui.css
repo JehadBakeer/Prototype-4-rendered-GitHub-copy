@@ -566,3 +566,5 @@ html[dir="rtl"] .wx-room-ctrls .wx-step span { direction: rtl; }
 /* tablets too: a size between the computer's and the phone's */
 html.touch:not(.small) .tour-door, html.touch:not(.small)[lang="ar"] .tour-door { min-height: 36px; padding: 0 14px 0 11px; gap: 8px; font-size: 14px; border-width: 1.5px; background: rgba(36, 52, 60, 0.84); }
 html.touch:not(.small) .tour-door::before { width: 9px; height: 9px; }
+/* No hint on the outside house view (owner 12-19: "in the outside remove the tooltip") */
+.wx-rest-hint { display: none !important; }
