@@ -1275,8 +1275,35 @@
   };
   const closePop = () => { popItem = null; pop.hidden = true; labelItems.forEach((i) => i.el.classList.remove('is-picked')); };
   document.addEventListener('pointerdown', (e) => { if (popItem && !e.target.closest('.wx-dotpop, .wx-label') && e.target !== $.hit) closePop(); }, true);
+  /* Outside the house sits in the card's empty space (owner 12-19): sideways, at the top of the side column; upright,
+     in the wider margin beside the plan; in the card's top strip only when neither has room. */
+  const placeHouse = (st) => {
+    const hb = $.houseBtn;
+    if (!cardBox || !pv || !root.classList.contains('wx-cardpad')) { hb.classList.remove('is-gutter'); return; }
+    let spot = null;
+    if (sideLayout) {
+      const hr = $.planHead.getBoundingClientRect();
+      spot = { x: hr.left + hr.width / 2, y: hr.bottom + 14, w: hr.width - 16, top: true };
+    } else {
+      const at = placeOf(pv);
+      const mid = fitMid(pv)[0] + (pv.panX || 0) + st.left;
+      const gR = cardBox.x + cardBox.w - (mid + at.ew / 2);
+      const gL = (mid - at.ew / 2) - cardBox.x;
+      const g = Math.max(gR, gL);
+      const pt = (pv.pad && pv.pad.t) || 0;
+      if (g >= 62 && (pv.zoom || 1) <= 1.01) spot = { x: gR >= gL ? cardBox.x + cardBox.w - gR / 2 : cardBox.x + gL / 2, y: cardBox.y + pt + 4, w: g - 10 };
+    }
+    hb.classList.toggle('is-gutter', !!spot && !sideLayout);
+    hb.classList.toggle('is-col', !!spot && sideLayout);
+    if (!spot) {
+      Object.assign(hb.style, { top: `${cardBox.y + 8}px`, bottom: 'auto', left: ar() ? 'auto' : `${cardBox.x + 10}px`, right: ar() ? `${innerWidth - cardBox.x - cardBox.w + 10}px` : 'auto', maxWidth: '' });
+      return;
+    }
+    Object.assign(hb.style, { left: `${spot.x}px`, right: 'auto', top: `${spot.y}px`, bottom: 'auto', maxWidth: `${Math.max(56, spot.w)}px` });
+  };
   const paintLabels = (level, st) => {
     const h = H();
+    placeHouse(st);
     if (labelsLevel !== level) buildLabels(level);
     if (labelsWidth !== innerWidth) { labelsWidth = innerWidth; labelItems.forEach((i) => { i.w = 0; }); }
     /* Names never sit on each other: rooms the tour stops in are placed first, and a name that would cover one
@@ -1545,6 +1572,24 @@
     if (g && g.running) g.stop();
     planCtx.back = null;
     h.exitFloor();
+  });
+  /* The minimap's own "outside the house" (owner 12-19: in its empty area, not a separate button): from a room, out to
+     the floor's plan and on out to the house. */
+  window.addEventListener('mini-house', () => {
+    const h = H();
+    if (!h || h.busy || acting || screen !== 'room') return;
+    miniOn(false);
+    const g = G();
+    if (g && g.running) g.stop();
+    planCtx.back = null;
+    openPlanFromRoom();
+    const until = performance.now() + 8000;
+    const wait = () => {
+      const k = H();
+      if (screen === 'plan' && k && !k.busy && k.mode === 'floor' && !acting) { planCtx.back = null; k.exitFloor(); return; }
+      if (performance.now() < until) setTimeout(wait, 120);
+    };
+    setTimeout(wait, 200);
   });
   $.whole.addEventListener('click', () => { touchedPlan(); tweenView({ zoom: 1, panX: 0, panY: 0 }, 320, easeOut); });
 

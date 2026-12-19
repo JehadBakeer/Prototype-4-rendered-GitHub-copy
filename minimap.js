@@ -50,7 +50,14 @@
   make('circle', { class: 'minimap-dot', r: 0.32 }, me);
   const label = Object.assign(document.createElement('div'), { className: 'minimap-label' });
   paper.append(plan, svg, label);
-  box.append(title, paper);
+  /* The outside stop (the panorama looking at the villa) as a place on the map, in its empty strip in front of the
+     house (owner 12-19: "i want the outside ... to be on the minimap, not the end of the screen"). */
+  const outBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'minimap-out', hidden: true });
+  outBtn.addEventListener('click', (event) => { event.stopPropagation(); box.classList.remove('is-open'); window.dispatchEvent(new CustomEvent('walk-door')); walk.goTo('outside'); });
+  const paintOut = () => { outBtn.textContent = document.documentElement.lang === 'en' ? 'Outside the house' : 'خارج المنزل'; };
+  paintOut();
+  new MutationObserver(paintOut).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  box.append(title, paper, outBtn);
   stage.append(box);
   paper.style.width = `${W * MAP.scale}px`;
   paper.style.height = `${D * MAP.scale}px`;
@@ -158,7 +165,7 @@
        one not next door is reached by playing the existing moves one after another (walkthrough.js goTo). The ways off
        the floor (the stair) stay as they were. */
     const rooms = Object.keys(walk.stops)
-      .filter((key) => key !== room && stopLevel(key) === level && walk.canReach(key))
+      .filter((key) => key !== room && key !== 'outside' && stopLevel(key) === level && walk.canReach(key)) /* outside: its own chip below */
       .map((key) => {
         const [w, n, e, s] = rectOf(key);
         return { way: { take: () => walk.goTo(key) }, name: walk.stops[key].name, kind: 'room', w, n, e, s, area: (e - w) * (s - n) };
@@ -222,6 +229,8 @@
     requestAnimationFrame(frame);
     const room = walk.room;
     const show = app.dataset.mode === 'show' && !!room && still.hidden && !app.classList.contains('flying');
+    const outOn = show && room !== 'outside' && !!walk.stops.outside && stopLevel(room) === 0 && walk.canReach('outside');
+    if (outBtn.hidden === outOn) outBtn.hidden = !outOn;
     if (box.hidden === show) box.hidden = !show;
     if (!show) return;
     const motion = walk.motion;

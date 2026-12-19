@@ -590,3 +590,19 @@ html.small .wx-label.is-go.is-picked { width: 19px; height: 19px; }
   html.small.mini-on .minimap-target text { transform-box: fill-box; transform-origin: center; transform: rotate(90deg); }
   html.small.mini-on .minimap-label { transform: translate(-50%, -50%) rotate(90deg) scale(0.476); }
 }
+/* Outside the house in the plan's empty margin / side column (owner 12-19) */
+.wx.wx-cardpad .wx-housebtn.is-gutter, .wx.wx-cardpad .wx-housebtn.is-col { transform: translateX(-50%); }
+.wx.wx-cardpad .wx-housebtn.is-gutter { flex-direction: column; gap: 2px; min-height: 0; padding: 7px 8px; font-size: 11px; line-height: 1.25; white-space: normal; text-align: center; border-radius: 14px; }
+.wx.wx-cardpad .wx-housebtn.is-gutter::before { font-size: 13px; }
+/* the minimap's own Outside the house (phones) */
+.minimap-out[hidden] { display: none !important; }
+.minimap-out { display: block; margin: 5px auto 0; padding: 2px 7px; border: 0; border-radius: 999px; background: #24343c; color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-size: 5.5px; font-weight: 700; line-height: 1.5; white-space: nowrap; cursor: pointer; }
+html.small .minimap-out:active, .minimap-out:hover { background: #ffed9c; color: #24343c; }
+@media (orientation: landscape) { html.small.mini-on .minimap-out { transform: rotate(90deg); margin: 16px auto 14px; } }
+/* The plan's room window in solid colours (owner 12-19: "seems faded, change the colours"): charcoal, white words, yellow Go in */
+.wx-dotpop { background: #24343c; color: #fff; border: 2px solid #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4); }
+.wx-dotpop b { color: #fff; }
+.wx-dotpop small { color: #fff; opacity: 1; font-weight: 700; }
+.wx-dotpop::after { background: #24343c; border-right: 2px solid #fff; border-bottom: 2px solid #fff; bottom: -8px; }
+.wx-dotpop .wx-dotpop-go { background: #ffed9c; color: #24343c; }
+.wx-dotpop:hover .wx-dotpop-go { background: #fff; color: #24343c; }
