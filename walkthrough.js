@@ -883,7 +883,84 @@
   const CHAIN_OUT = 0.9;   // seconds at the end of a film played faster when another follows
   const CHAIN_IN = 0.6;    // seconds at the start of a film played faster when it follows another
   const CHAIN_CUT = 0.2;   // the still tail skipped, seconds
-  const FLAT_FADE = 450;   // ms, the photoreal (flat) moves fading in and out
+  const FLAT_FADE = 450;   // ms, the photoreal (flat) moves fading in and out (only where the page has no WebGL)
+  const FLAT_EDGE = 0.12;  // s at each end of a flat move drawn only as the cropped panorama
+  const FLAT_BLEND = 0.4;  // s over which the whole frame is blended in (and out again before the end)
+  /* A flat move played over the view: while its frames are still a panorama (its first and last moments) each is handed
+     to the graphics card and drawn through the same lens as the stop's picture, on the view the visitor stands at (the
+     stop the film leaves, then the view the next stop opens on); the video element on top fades from 0 to whole and
+     back, so the cropped panorama and the whole frame cross over while the film itself turns from one to the other. */
+  const flatTexture = { texture: null };
+  /* A clip marked pano in tour.json (hall -> majlis) is a 360 film throughout: it is drawn cropped the whole way, the
+     view turning (eased) from where the visitor stood to the view the next stop opens on. */
+  const flatCrop = (video, link, clip = {}) => {
+    if (!flatTexture.texture) {
+      flatTexture.texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, flatTexture.texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    }
+    const startView = { yaw: view.yaw, pitch: view.pitch, fov: view.fov };
+    const endView = link.end ? { yaw: link.end.yaw, pitch: link.end.pitch, fov: link.end.fov || view.fov } : startView;
+    const panoRange = [Math.PI, 2 * Math.PI];
+    const smooth = (t) => t * t * (3 - 2 * t);
+    /* clip.crop (tour.json) = [s, s]: until when the film's frames are still the panorama it leaves, and from when they
+       are already the one it reaches (measured from the film: frames still alike the first / last one); the whole frame
+       is blended in after the first and out before the second. A film without it keeps FLAT_EDGE at each end. */
+    const [cropIn, cropOut] = clip.crop || [FLAT_EDGE, null];
+    const weight = (t, d) => {
+      const out = cropOut != null ? cropOut : d - FLAT_EDGE;
+      const inW = smooth(Math.min(1, Math.max(0, (t - cropIn) / FLAT_BLEND)));
+      const outW = d ? smooth(Math.min(1, Math.max(0, (out - t) / FLAT_BLEND))) : 1;
+      return Math.min(inW, outW);
+    };
+    const middle = (d) => (cropIn + (cropOut != null ? cropOut : d - FLAT_EDGE)) / 2;
+    const drawFrame = (v) => {
+      if (video.readyState < 2) return;
+      const { f, r, up } = axes(v);
+      gl.bindTexture(gl.TEXTURE_2D, flatTexture.texture);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.uniform2fv(u.range, panoRange);
+      gl.uniform3fv(u.forward, f);
+      gl.uniform3fv(u.right, r);
+      gl.uniform3fv(u.up, up);
+      gl.uniform2fv(u.lens, lensOf(v.fov));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    let live = true;
+    video.style.opacity = '0';
+    const step = () => {
+      if (!live) return;
+      const d = video.duration || 0;
+      const t = video.currentTime;
+      const w = clip.pano ? 0 : weight(t, d);
+      video.style.opacity = String(w);
+      /* Under a whole frame nothing needs drawing; past the middle the view is the one the next stop opens on. */
+      if (clip.pano) {
+        const k = d ? Math.min(1, t / d) : 0;
+        const e = k * k * k * (k * (k * 6 - 15) + 10);
+        drawFrame({ yaw: startView.yaw + wrap(endView.yaw - startView.yaw) * e, pitch: startView.pitch + (endView.pitch - startView.pitch) * e, fov: startView.fov + (endView.fov - startView.fov) * e });
+      } else if (w < 0.999) drawFrame(d && t > middle(d) ? endView : startView);
+      requestAnimationFrame(step);
+    };
+    step();
+    return {
+      /* The film's last frame (the next stop's panorama) drawn on that stop's view; the video steps aside. */
+      async finish() {
+        live = false;
+        video.style.opacity = '0';
+        drawFrame(endView);
+        view.yaw = endView.yaw;
+        view.pitch = endView.pitch;
+        view.fov = endView.fov;
+      },
+    };
+  };
   const playMove = async (link, { after = false, before = false } = {}) => {
     const clip = clipFor(link, view.yaw);
     const video = videoFor(clip.file);
@@ -912,10 +989,13 @@
       await start();
       if (!after) window.Sound && Sound.play('move', { seconds: video.duration || null });
       /* The photoreal moves (2026-12-18, owner's email: "photo real version of some panoramas and transitions") are made
-         flat, 2:1, from the whole panorama to the whole next one, not from the view on screen; they fade in over the view
-         and out over the next stop's view instead of cutting. */
+         flat, 2:1: their first frame is the whole panorama they leave and their last the whole one they reach. Owner: "cant
+         you crop the last frame so that it works normally": their first and last moments are drawn as a panorama, cropped
+         to the view on screen exactly as the stop's own picture is (so the start and the end join with no jump), and the
+         whole frame shows only in between, blended in and out while the film turns from panorama to camera move. */
       const flat = video.videoWidth / (video.videoHeight || 1) > 1.9;
-      video.classList.toggle('flat', flat);
+      const flatRun = flat && gl ? flatCrop(video, link, clip) : null;
+      video.classList.toggle('flat', flat && !gl);
       video.classList.add('on');
       motion = { link, clip, video };
       if (paused) video.pause();
@@ -937,6 +1017,7 @@
         }());
       });
       video.playbackRate = 1;
+      if (flatRun) await flatRun.finish();
       /* The next stop's picture goes under the video's last frame, then the video steps aside. */
       await next;
       motion = null;
@@ -946,11 +1027,13 @@
          graphics put the new stop's picture on screen a few frames after it is drawn, so the film stays over it longer. */
       if (TOUCH) { await frame(); await frame(); await frame(); }
       video.classList.remove('on');
-      if (flat) await new Promise((done) => setTimeout(done, FLAT_FADE));
+      video.style.opacity = '';
+      if (flat && !gl) await new Promise((done) => setTimeout(done, FLAT_FADE));
       video.pause();
     } catch (error) {
       console.warn(error);
       motion = null;
+      video.style.opacity = '';
       video.classList.remove('on');
       await arrive(link.to, link.end);
     }
