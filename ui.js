@@ -177,6 +177,7 @@
     next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 5.6v12.8c0 .8.9 1.2 1.5.8l8.6-6.4c.5-.4.5-1.2 0-1.6L7.1 4.8c-.6-.4-1.5 0-1.5.8z" fill="currentColor"/><rect x="16.9" y="5" width="2.5" height="14" rx="1.2" fill="currentColor"/></svg>',
     prev: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 5.6v12.8c0 .8-.9 1.2-1.5.8l-8.6-6.4c-.5-.4-.5-1.2 0-1.6l8.6-6.4c.6-.4 1.5 0 1.5.8z" fill="currentColor"/><rect x="4.6" y="5" width="2.5" height="14" rx="1.2" fill="currentColor"/></svg>',
     plan: '<svg viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="20" height="20" rx="1.6"/><path d="M3 12.5h7.5M10.5 3v6.5M16 12.5h7M16 12.5V23"/></svg>',
+    map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.1 5.55a2 2 0 0 0 1.8 0l3.65-1.83A1 1 0 0 1 21 4.62v12.76a1 1 0 0 1-.55.9l-4.55 2.27a2 2 0 0 1-1.8 0l-4.2-2.1a2 2 0 0 0-1.8 0l-3.65 1.83A1 1 0 0 1 3 19.38V6.62a1 1 0 0 1 .55-.9l4.55-2.27a2 2 0 0 1 1.8 0z"/><path d="M15 5.76v15M9 3.24v15"/></svg>',
     chevron: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 5 5 5-5"/></svg>',
     close: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9"/></svg>',
     plus: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>',
@@ -241,6 +242,8 @@
           <button class="wx-mid" type="button" data-el="midRoom"></button>
           <button class="wx-step wx-flip" type="button" data-el="nextBtn">${ICON.next}<span data-t="nextShort"></span></button>
         </div>
+        <span class="wx-sep wx-phone-only" aria-hidden="true"></span>
+        <button class="wx-planbtn wx-planfull wx-phone-only" type="button" data-el="planFull">${ICON.map}<span data-t="whole"></span></button>
       </div>
       <button class="wx-cta wx-cta-360" type="button" data-el="cta" data-t="tour360"></button>
       <div class="wx-rest" data-el="rest">
@@ -974,6 +977,20 @@
       refH = Math.max(120, vh - 150 - gap - top);
     }
     box.r = 28;
+    /* Phones and tablets (owner 12-19: "the ui overlaps and i cant see the whole floor"): the card keeps a top strip for
+       Outside the house and where you are, and a bottom strip for Whole plan and the zoom, so nothing sits on the plan. */
+    const hb = $.houseBtn;
+    if (!fill) {
+      pad = { t: 54, b: 54 };
+      Object.assign(hb.style, { top: `${box.y + 8}px`, bottom: 'auto', left: ar() ? 'auto' : `${box.x + 10}px`, right: ar() ? `${vw - box.x - box.w + 10}px` : 'auto' });
+    } else ['top', 'bottom', 'left', 'right'].forEach((k) => { hb.style[k] = ''; });
+    root.classList.toggle('wx-cardpad', !fill);
+    root.classList.toggle('wx-side', sideLayout);
+    if (sideLayout) {
+      const colW = Math.min(320, Math.max(250, vw * 0.3));
+      root.style.setProperty('--col-l', `${ar() ? vw - safeR - 12 - colW : safeL + 12}px`);
+      root.style.setProperty('--col-w', `${colW}px`);
+    }
     cardBox = box;
     lastPad = pad;
     [$.card, $.hit, $.cardUi].forEach((node) => Object.assign(node.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }));
@@ -1638,7 +1655,14 @@
     renderFoot();
     if (s && !reduce) await tweenView({ zoom: homeZoom(), panX: 0, panY: 0 }, 1000, easeInOut);
   });
-  $.planBtn.addEventListener('click', () => openPlanFromRoom());
+  /* Phones (owner 12-19): the bar's plan button shows / hides the minimap; the button at the
+     bar's free end opens the whole plan. Computers and tablets: the plan button opens the plan. */
+  const miniOn = (on) => { document.documentElement.classList.toggle('mini-on', on); $.planBtn.classList.toggle('is-on', on); $.planBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  $.planBtn.addEventListener('click', () => {
+    if (document.documentElement.classList.contains('small')) miniOn(!document.documentElement.classList.contains('mini-on'));
+    else openPlanFromRoom();
+  });
+  $.planFull.addEventListener('click', () => { miniOn(false); openPlanFromRoom(); });
   $.troublePlan.addEventListener('click', () => { $.trouble.hidden = true; openPlanFromRoom(); });
   $.retry.addEventListener('click', () => { remember(); location.reload(); });
 

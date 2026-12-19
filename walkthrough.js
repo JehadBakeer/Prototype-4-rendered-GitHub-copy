@@ -550,6 +550,15 @@
     /* Buttons never sit on each other (2026-12-17, owner: "two overlapping buttons ... make sure that never happens"):
        a button that would cover one already placed moves just above or below it, the nearest free place. */
     const placed = [];
+    /* Nor under the screen's own controls (owner 12-19: "make sure the ui doesnt over lap with the elements in the model"):
+       the player bar, the minimap and the room's top row count as placed already. */
+    const origin = buttonsBox.getBoundingClientRect();
+    document.querySelectorAll('.wx-bar-room, .minimap, .wx-roomtop-row, .wx-roomname').forEach((node) => {
+      if (node.hidden || !node.offsetParent && getComputedStyle(node).position !== 'fixed') return;
+      const r = node.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      placed.push({ x: r.left + r.width / 2 - origin.left, y: r.top + r.height / 2 - origin.top, w: r.width, h: r.height, fixed: true });
+    });
     buttons.filter((way) => !way.element.hidden).sort((a, b) => parseFloat(a.element.style.top) - parseFloat(b.element.style.top)).forEach((way) => {
       const el = way.element;
       const x = parseFloat(el.style.left);
@@ -562,6 +571,7 @@
         const step = Math.ceil(k / 2) * (h + 8) * (k % 2 ? -1 : 1);
         y = y0 + step;
       }
+      if (hits(y)) { el.hidden = true; return; }
       if (y !== y0) el.style.top = `${y}px`;
       placed.push({ x, y, w, h });
     });

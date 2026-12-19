@@ -532,3 +532,34 @@ html.small .wx-label.is-go.is-picked::before { background: #24343c; }
 .wx-dotpop small { font-size: 13px; font-weight: 600; opacity: 0.75; }
 .wx-dotpop .wx-dotpop-go { margin-top: 6px; padding: 8px 18px; border-radius: 999px; background: #24343c; color: #fff; opacity: 1; font-size: 14px; font-weight: 800; }
 .wx-dotpop:hover .wx-dotpop-go { background: #ffed9c; color: #24343c; }
+/* Phones: minimap only after the bar's plan button; whole-plan button at the bar's free end (owner 12-19) */
+.wx-phone-only { display: none !important; }
+html.small .wx-bar-room .wx-sep.wx-phone-only { display: block !important; }
+html.small .wx-bar-room .wx-planfull { display: inline-flex !important; }
+html.small:not(.mini-on) .minimap { display: none !important; }
+html.small .wx-planbtn.is-on { background: rgba(255, 237, 156, 0.18); color: #ffed9c; }
+html.small .wx-bar-room .wx-planbtn { font-size: 13px; gap: 6px; padding: 0 6px; }
+html.small .wx-bar-room .wx-planbtn svg { width: 22px; height: 22px; }
+.wx.wx-plan-tour[data-screen="plan"] .wx-bar-room .wx-planfull { display: none !important; }
+.wx.wx-plan-tour[data-screen="plan"] .wx-bar-room .wx-sep.wx-phone-only { display: none !important; }
+/* Phones and tablets: the card's top strip (outside + where you are) and bottom strip (whole plan + zoom) stay off the plan (owner 12-19) */
+.wx.wx-cardpad .wx-housebtn { z-index: 4; min-height: 38px; padding: 0 14px; font-size: 13px; }
+.wx.wx-cardpad .wx-here { top: 10px; bottom: auto; left: auto; transform: none; inset-inline-end: 12px; max-width: 52%; overflow: hidden; text-overflow: ellipsis; padding: 0 12px; line-height: 38px; font-size: 13px; top: 8px; }
+.wx.wx-cardpad .wx-zoom { height: 40px; bottom: 7px; }
+.wx.wx-cardpad .wx-whole { min-height: 40px; bottom: 7px; padding: 0 14px; font-size: 13px; }
+/* sideways phone, guide running over the plan: the player bar sits in the side column, not over the plan */
+.wx.wx-side.wx-plan-tour[data-screen="plan"] .wx-bottom { inset-inline: auto; left: var(--col-l); width: var(--col-w); padding-inline: 0; }
+.wx.wx-side.wx-plan-tour[data-screen="plan"] .wx-bar-room { padding: 0 10px; }
+.wx.wx-side.wx-plan-tour[data-screen="plan"] .wx-bar-room .wx-room-ctrls { gap: 8px; }
+/* phone bar: the whole-plan button is an icon only, so the bar fits */
+html.small .wx-bar-room .wx-planfull span { display: none; }
+html.small .wx-bar-room .wx-planfull { padding: 0 8px; }
+/* phone doorway buttons: smaller and quieter (owner 12-19: "too in the face") */
+html.small .tour-door, html.small[lang="ar"] .tour-door { min-height: 32px; padding: 0 12px 0 10px; gap: 7px; font-size: 12.5px; border-width: 1.5px; background: rgba(36, 52, 60, 0.82); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22); }
+html.small .tour-door::before { width: 8px; height: 8px; }
+/* the street's old "Leave the tour" chip (pre-revamp) sat under Entry and looked like a second button */
+.tour-doors-bottom .chip { display: none !important; }
+/* Next and Back swapped in Arabic (owner 12-19: "flip the next and previous buttons"): Back on the left, Next on the right, arrows pointing their way */
+html[dir="rtl"] .wx-room-ctrls { direction: ltr; }
+html[dir="rtl"] .wx-room-ctrls .wx-flip svg { transform: none; }
+html[dir="rtl"] .wx-room-ctrls .wx-step span { direction: rtl; }
