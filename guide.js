@@ -561,6 +561,14 @@
     for (const cue of cues) {
       while (clockOf(file).currentTime < cue.t && !clockOf(file).ended) { alive(token); await frame(); }
       alive(token);
+      /* A floor lit only once the house is on screen still (2026-12-19, owner: "fix the timing on the highlights in the
+         landing"): a glow is not drawn over a moving film, so one lit during the rise was never seen. */
+      if (cue.floors && cue.floors.length) {
+        const h = H();
+        const until = performance.now() + 2500;
+        while (h && h.busy && performance.now() < until) { alive(token); await frame(); }
+        alive(token);
+      }
       if (cue.fact) showFact(cue.fact);
       if (cue.clearFacts) clearFacts();
       if (cue.floors) lightFloors(cue.floors);
@@ -568,16 +576,18 @@
   };
   /* The welcome, said over the 360° tour: each figure appears as he says it, and the floors light one after another on
      "two floors and a roof annex". Times are where the words start in 01_opening.mp3 (the owner's second recording). */
+  /* Times measured again 2026-12-19 from the recording's pauses (each cue where its phrase starts). */
   const OPENING_CUES = [
-    { t: 3.25, fact: { en: '300 m²|Plot', ar: '٣٠٠ م²|مساحة الأرض' } },
-    { t: 6.1, fact: { en: '~364 m²|Built area', ar: 'نحو ٣٦٤ م²|مساحة البناء' } },
-    { t: 8.85, fact: { en: '4|Bedrooms', ar: '٤|غرف نوم' } },
-    { t: 10.2, fact: { en: '8|Bathrooms', ar: '٨|دورات مياه' } },
-    /* One floor at a time, each passing to the next (owner 12-18: "make each floor light up sequentially"). */
-    { t: 11.81, clearFacts: true, floors: [0] },
-    { t: 12.55, floors: [1] },
-    { t: 13.3, floors: [2] },
-    { t: 14.45, fact: { en: '|Inner courtyard', ar: '|فناء داخلي' }, floors: [] },
+    { t: 2.85, fact: { en: '300 m²|Plot', ar: '٣٠٠ م²|مساحة الأرض' } },
+    { t: 4.9, fact: { en: '~364 m²|Built area', ar: 'نحو ٣٦٤ م²|مساحة البناء' } },
+    { t: 8.5, fact: { en: '4|Bedrooms', ar: '٤|غرف نوم' } },
+    { t: 10.05, fact: { en: '8|Bathrooms', ar: '٨|دورات مياه' } },
+    /* One floor at a time, each passing to the next (owner 12-18: "make each floor light up sequentially"):
+       "on two floors" (ground, then first) and "a roof annex". */
+    { t: 11.85, clearFacts: true, floors: [0] },
+    { t: 12.25, floors: [1] },
+    { t: 12.85, floors: [2] },
+    { t: 14.15, fact: { en: '|Inner courtyard', ar: '|فناء داخلي' }, floors: [] },
     { t: 15.6, clearFacts: true },
   ];
   /* A line said on its own (the welcome, "come with me"), pausing with the guide. */

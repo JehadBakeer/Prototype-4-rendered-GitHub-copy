@@ -653,9 +653,14 @@
     }
     setScreen('descent');
     const began = performance.now();
-    if (g) g.welcome();
+    /* The welcome starts 2.5 s into the landing film, so "on two floors and a roof annex" comes once the house is on
+       screen still and its floors can light (2026-12-19, owner: "fix the timing on the highlights in the landing"). */
+    let welcomed = false;
+    const welcome = () => { if (welcomed || introSkipped || !g) return; welcomed = true; g.welcome(); };
+    window.addEventListener('site-opening', () => setTimeout(welcome, 2500), { once: true });
     const ok = await h.opening.toFacade();
     if (introSkipped) return;
+    welcome();
     if (!ok) { await h.opening.skip(); toRest(); return; }
     setScreen('facade');
     afterFacade();
