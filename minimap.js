@@ -38,8 +38,8 @@
   svg.setAttribute('preserveAspectRatio', 'none');
   const defs = make('defs', {}, svg);
   const fade = make('radialGradient', { id: 'minimap-cone', cx: 0, cy: 0, r: MAP.cone, gradientUnits: 'userSpaceOnUse' }, defs);
-  make('stop', { offset: '0', 'stop-color': '#ffe27a', 'stop-opacity': '0.95' }, fade);
-  make('stop', { offset: '1', 'stop-color': '#ffed9c', 'stop-opacity': '0' }, fade);
+  make('stop', { offset: '0', 'stop-color': '#4a7a91', 'stop-opacity': '0.95' }, fade);
+  make('stop', { offset: '1', 'stop-color': '#5e8fa6', 'stop-opacity': '0' }, fade);
   const here = make('rect', { class: 'minimap-here' }, svg);
   const targets = make('g', { class: 'minimap-targets' }, svg);
   const me = make('g', { class: 'minimap-me' }, svg);
@@ -54,10 +54,19 @@
      house (owner 12-19: "i want the outside ... to be on the minimap, not the end of the screen"). */
   const outBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'minimap-out', hidden: true });
   outBtn.addEventListener('click', (event) => { event.stopPropagation(); box.classList.remove('is-open'); window.dispatchEvent(new CustomEvent('walk-door')); walk.goTo('outside'); });
-  const paintOut = () => { outBtn.textContent = document.documentElement.lang === 'en' ? 'Outside the house' : 'خارج المنزل'; };
+  /* The whole floor plan, from the map's empty strip too (owner 12-19: "floor plan button in the mini map"). */
+  const planBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'minimap-out minimap-plan-btn' });
+  planBtn.addEventListener('click', (event) => { event.stopPropagation(); box.classList.remove('is-open'); window.dispatchEvent(new CustomEvent('mini-plan')); });
+  const chips = Object.assign(document.createElement('div'), { className: 'minimap-chips' });
+  chips.append(planBtn, outBtn);
+  const paintOut = () => {
+    const en = document.documentElement.lang === 'en';
+    outBtn.textContent = en ? 'Outside the house' : 'خارج المنزل';
+    planBtn.textContent = en ? 'Floor plan' : 'المخطط الكامل';
+  };
   paintOut();
   new MutationObserver(paintOut).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-  box.append(title, paper, outBtn);
+  box.append(title, paper, chips);
   stage.append(box);
   paper.style.width = `${W * MAP.scale}px`;
   paper.style.height = `${D * MAP.scale}px`;

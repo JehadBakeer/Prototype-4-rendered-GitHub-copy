@@ -13,7 +13,7 @@
    The stops' lit doorways are the live site's too: their corners in the model, projected through the stop's camera
    (walkthrough.js). */
 (() => {
-  const GOLD = 0xffe27a; /* the new interface's yellow (owner 12-17: everything in the new style's colours); was 0xe6bd7c */
+  const GOLD = 0x5e8fa6; /* the new interface's yellow (owner 12-17: everything in the new style's colours); was 0xe6bd7c */
   const FF = 0.03;
   const CEILINGS = [3.28, 3.08, 2.95];
   const FLOOR_H = 3.35;

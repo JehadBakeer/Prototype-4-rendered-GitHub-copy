@@ -267,7 +267,7 @@
       <div class="wx-card" data-el="card"></div>
       <div class="wx-hit" data-el="hit" aria-hidden="true"></div>
       <svg class="wx-marks" data-el="marks" aria-hidden="true">
-        <path data-el="cone" fill="#f3dc93" fill-opacity="0.78" stroke="#ffe27a" stroke-width="1.2"></path>
+        <path data-el="cone" fill="#8fb3c4" fill-opacity="0.78" stroke="#4a7a91" stroke-width="1.2"></path>
         <circle data-el="ring" r="15" fill="rgba(36,52,60,0.18)" stroke="#24343c" stroke-width="2.5"></circle>
         <circle data-el="dot" r="8" fill="#24343c" stroke="#fff" stroke-width="3"></circle>
       </svg>
@@ -1792,6 +1792,7 @@
     else openPlanFromRoom();
   });
   $.planFull.addEventListener('click', () => { miniOn(false); openPlanFromRoom(); });
+  window.addEventListener('mini-plan', () => { miniOn(false); if (screen === 'room') openPlanFromRoom(); });
   $.troublePlan.addEventListener('click', () => { $.trouble.hidden = true; openPlanFromRoom(); });
   $.retry.addEventListener('click', () => { remember(); location.reload(); });
 

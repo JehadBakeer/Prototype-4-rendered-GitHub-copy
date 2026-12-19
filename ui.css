@@ -10,24 +10,24 @@
 .guide-facts, .site-play, .sound-gate, .photoreal-switch, .sound-toggle, .drag-hint, .res-menu, .landing, #cursor { display: none !important; }
 .plan-shapes { pointer-events: none !important; }
 .plan-shapes polygon { fill: transparent !important; stroke: none !important; filter: none !important; transition: fill 0.4s ease, stroke 0.4s ease; }
-.plan-shapes polygon.hot { fill: rgba(255, 237, 156, 0.38) !important; stroke: #ffe27a !important; stroke-width: 2px !important; }
+.plan-shapes polygon.hot { fill: rgba(94, 143, 166, 0.38) !important; stroke: #4a7a91 !important; stroke-width: 2px !important; }
 /* the old plan's gold mist fills the pointed-at room (2026-12-17, owner); the shape keeps only its line */
 html.wx-mist .plan-shapes polygon.hot { fill: transparent !important; }
 /* The doorways in a room, in the new interface's colours (2026-12-17, owner: "whatever you add back fits the new style"):
    a dark pill with the room's name and a yellow dot; pointed at, the pill turns yellow and the doorway fills with a yellow haze. */
-.tour-way-fog { fill: #ffed9c; }
-.tour-way-edge { stroke: #ffe27a; }
+.tour-way-fog { fill: #5e8fa6; }
+.tour-way-edge { stroke: #4a7a91; }
 .tour-door, html[lang="ar"] .tour-door, .tour-doors-bottom .tour-door { gap: 9px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 999px; background: #24343c; border: 2px solid rgba(255, 255, 255, 0.9); color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); transition: background 0.2s ease, color 0.2s ease; }
 .tour-door .tour-door-name, html[lang="ar"] .tour-door .tour-door-name { position: static; transform: none; opacity: 1; clip-path: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; text-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: inherit; font-family: inherit; font-size: inherit; font-weight: inherit; letter-spacing: 0; text-transform: none; transition: none; }
 .tour-door::before { width: 11px; height: 11px; background: #fff !important; border: 0 !important; opacity: 1; box-shadow: none; }
-.tour-door.is-hot, .tour-door:hover, .tour-door:focus-visible { background: #ffed9c; border-color: #ffed9c; color: #1c2a31; }
+.tour-door.is-hot, .tour-door:hover, .tour-door:focus-visible { background: #5e8fa6; border-color: #5e8fa6; color: #fff; }
 .tour-door.is-hot::before, .tour-door:hover::before, .tour-door:focus-visible::before { background: #24343c !important; box-shadow: none; }
 .tour-door.is-soon { color: rgba(255, 255, 255, 0.6); }
 .tour-door.is-soon::before { background: rgba(255, 255, 255, 0.45); }
 .tour-doors-bottom { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
 .tour-doors-bottom .chip, .tour-doors-bottom .chip:hover, html[lang="ar"] .tour-doors-bottom .chip { min-height: 40px; padding: 0 16px; border-radius: 999px; background: #24343c; border: 2px solid rgba(255, 255, 255, 0.9); color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-size: 14px; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
-.tour-doors-bottom .chip:hover { background: #ffed9c; border-color: #ffed9c; color: #1c2a31; }
-.tour-doors-bottom .tour-door.is-behind::before { color: #ffed9c; }
+.tour-doors-bottom .chip:hover { background: #5e8fa6; border-color: #5e8fa6; color: #fff; }
+.tour-doors-bottom .tour-door.is-behind::before { color: #5e8fa6; }
 .tour-doors-bottom .tour-door.is-behind:hover::before { color: #24343c; }
 /* the room's name button lights with the room pointed at (2026-12-17, owner) */
 .stage { background: #1d1915; }
@@ -41,8 +41,8 @@ body { background: #1d1915; }
   --ink-deep: #1c2a31;
   --warm: #fbf4eb;
   --warm-2: #f6efe6;
-  --yellow: #ffed9c;
-  --yellow-line: #ffe27a;
+  --yellow: #5e8fa6;
+  --yellow-line: #4a7a91;
   --mist: #dce6e9;
   --plan-bg: #d2d5d5;
   --bar: rgba(43, 38, 33, 0.84);
@@ -51,7 +51,7 @@ body { background: #1d1915; }
   --track: #4f4c48;
   --slate: #5a6770;
   --rule: #b5bec0;
-  --cone: #f3dc93;
+  --cone: #8fb3c4;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
@@ -136,7 +136,7 @@ html[dir="ltr"] .wx-menu { inset-inline-start: calc(var(--edge) + var(--safe-l))
 .wx-bottom { position: absolute; inset-inline: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; padding: 0 calc(12px + var(--safe-r)) calc(16px + var(--safe-b)) calc(12px + var(--safe-l)); }
 .wx-bottom::before { content: ''; position: absolute; inset: auto 0 0 0; height: calc(190px + var(--safe-b)); background: linear-gradient(0deg, rgba(20, 16, 12, 0.42), rgba(20, 16, 12, 0)); pointer-events: none; z-index: -1; }
 .wx-caption { display: flex; align-items: center; justify-content: center; gap: 10px; width: min(84%, 520px); min-height: 50px; margin-bottom: 14px; padding: 10px 22px; border-radius: 999px; background: var(--pill); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); text-align: center; font-size: 16px; line-height: 1.45; }
-.wx-caption b { font-weight: 800; color: var(--yellow); }
+.wx-caption b { font-weight: 800; color: #9cc2d4; }
 .wx-progress { position: relative; width: min(84%, 520px); height: 3px; margin-bottom: 14px; border-radius: 3px; background: rgba(255, 255, 255, 0.34); overflow: hidden; }
 .wx-progress i { position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: 0; background: var(--yellow); border-radius: 3px; }
 .wx-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: min(93%, 460px); height: var(--bar-h); padding: 0 12px; border-radius: 999px; background: var(--bar); -webkit-backdrop-filter: blur(12px) saturate(1.15); backdrop-filter: blur(12px) saturate(1.15); pointer-events: auto; }
@@ -145,14 +145,14 @@ html[dir="ltr"] .wx-menu { inset-inline-start: calc(var(--edge) + var(--safe-l))
 @media (hover: hover) { .wx-skip:hover { background: rgba(255, 255, 255, 0.1); } }
 .wx-mid { flex: none; width: var(--mid); height: var(--mid); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: #fff; color: var(--ink-deep); transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.15s ease; }
 .wx-mid svg { width: 22px; height: 22px; }
-.wx-mid.is-call { background: var(--yellow); box-shadow: 0 0 0 5px rgba(255, 237, 156, 0.35); }
+.wx-mid.is-call { background: var(--yellow); box-shadow: 0 0 0 5px rgba(94, 143, 166, 0.35); }
 .wx-mid:active { transform: scale(0.95); }
 .wx-step { flex: none; min-width: 56px; height: 58px; padding: 0 4px; border-radius: 18px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #fff; transition: background 0.2s ease; }
 .wx-step svg { width: 22px; height: 22px; }
 .wx-step span { font-size: 12px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 @media (hover: hover) { .wx-step:hover { background: rgba(255, 255, 255, 0.1); } }
 .wx-step[disabled] { opacity: 0.35; cursor: default; }
-.wx-step.is-call { background: rgba(255, 237, 156, 0.85); color: var(--ink-deep); box-shadow: 0 0 0 5px rgba(255, 237, 156, 0.3); }
+.wx-step.is-call { background: rgba(94, 143, 166, 0.85); color: var(--ink-deep); box-shadow: 0 0 0 5px rgba(94, 143, 166, 0.3); }
 html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 .wx-sep { flex: none; width: 1px; height: 34px; background: rgba(255, 255, 255, 0.4); }
 .wx-planbtn { flex: none; display: inline-flex; align-items: center; gap: 9px; height: 52px; padding: 0 10px; border-radius: 999px; font-size: 15px; font-weight: 700; color: #fff; }
@@ -386,14 +386,14 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 .wx-rest-hint { margin: 0; padding: 8px 18px; border-radius: 999px; background: var(--pill); font-size: 15px; text-align: center; }
 .wx-rest-floors { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .wx-rest-floor { min-height: 48px; padding: 0 20px; font-size: 16px; }
-@media (hover: hover) { .wx-rest-floor:hover { background: var(--yellow); color: var(--ink-deep); } }
+@media (hover: hover) { .wx-rest-floor:hover { background: var(--yellow); color: #fff; } }
 .wx-rest-go { width: min(100%, 360px); }
 @media (max-height: 500px) { .wx-rest { gap: 8px; } .wx-rest-hint { font-size: 13px; padding: 5px 14px; } .wx-rest-floor { min-height: 40px; } .wx-rest-go { min-height: 46px; } }
 /* The plan's room buttons stand out (2026-12-17, owner: "the buttons arnt noticable"): charcoal pills with a yellow dot. */
 .wx-label.is-go { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 15px 0 12px; font-size: 14px; font-weight: 800; color: #fff; background: #24343c; border: 2px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28); }
 .wx-label.is-go::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #fff; }
-@media (hover: hover) { .wx-label.is-go:hover { background: var(--yellow); color: var(--ink-deep); } .wx-label.is-go:hover::before { background: var(--ink); } }
-.wx-label.is-go.is-hot { background: var(--yellow); color: var(--ink-deep); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
+@media (hover: hover) { .wx-label.is-go:hover { background: var(--yellow); color: #fff; } .wx-label.is-go:hover::before { background: var(--ink); } }
+.wx-label.is-go.is-hot { background: var(--yellow); color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); }
 .wx-label.is-go.is-hot::before { background: var(--ink); }
 /* The minimap in a room (2026-12-17, owner: "bring back the mini map"), in the new colours: a warm white card, the floor in
    light blue-grey with charcoal walls, a charcoal dot with a yellow view cone; the rooms you can go to light yellow. */
@@ -403,13 +403,13 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 @media (max-height: 720px) { .minimap.is-open { transform: scale(1.35); } }
 .minimap-floor, html[lang="ar"] .minimap-floor { color: #24343c; text-shadow: none; font-family: 'Almarai', system-ui, sans-serif; font-weight: 800; letter-spacing: 0.08em; }
 .minimap-here { fill: rgba(36, 52, 60, 0.05); stroke: rgba(36, 52, 60, 0.45); }
-.minimap-target rect { fill: rgba(255, 237, 156, 0.45); stroke: #e8c94a; }
+.minimap-target rect { fill: rgba(94, 143, 166, 0.45); stroke: #4a7a91; }
 .minimap-target.is-stair rect { fill: #24343c; stroke: #fff; stroke-width: 0.22; }
-.minimap-target.is-stair text { fill: #ffed9c; font-size: 1.9px; font-weight: 800; }
-.minimap-target.is-stair.is-hot rect { fill: #ffed9c; stroke: #24343c; }
+.minimap-target.is-stair text { fill: #9cc2d4; font-size: 1.9px; font-weight: 800; }
+.minimap-target.is-stair.is-hot rect { fill: #5e8fa6; stroke: #24343c; }
 .minimap-target.is-stair.is-hot text { fill: #24343c; }
 .minimap-target text { fill: #1c2a31; font-family: 'Almarai', system-ui, sans-serif; font-weight: 700; }
-.minimap-target.is-hot rect { fill: #ffed9c; }
+.minimap-target.is-hot rect { fill: #5e8fa6; }
 .minimap-dot { fill: #24343c; stroke: #fff; }
 .minimap-pulse { stroke: #24343c; }
 .minimap-label, html[lang="ar"] .minimap-label { background: #24343c; border: 0; border-radius: 999px; color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-weight: 700; letter-spacing: 0; text-transform: none; }
@@ -417,13 +417,13 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 /* The moves switch in a room's top row (2026-12-17, owner) */
 .wx-moves .wx-switch { position: relative; display: inline-block; width: 34px; height: 20px; border-radius: 999px; background: rgba(255, 255, 255, 0.3); transition: background 0.2s ease; }
 .wx-moves .wx-switch b { position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: inset-inline-start 0.2s ease; }
-.wx-moves .wx-switch.is-on { background: #ffed9c; }
+.wx-moves .wx-switch.is-on { background: #5e8fa6; }
 .wx-moves .wx-switch.is-on b { inset-inline-start: 16px; background: #24343c; }
 /* The plan's way back outside, top corner (2026-12-17, owner) */
 .wx-housebtn { position: absolute; top: calc(22px + var(--safe-t)); inset-inline-start: calc(22px + var(--safe-l)); z-index: 3; pointer-events: auto; min-height: 46px; padding: 0 18px; background: #24343c; color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); }
 .wx-housebtn::before { content: '\2190'; font-size: 16px; }
 html[dir="rtl"] .wx-housebtn::before { content: '\2192'; }
-@media (hover: hover) { .wx-housebtn:hover { background: #ffed9c; color: #1c2a31; } }
+@media (hover: hover) { .wx-housebtn:hover { background: #5e8fa6; color: #fff; } }
 @media (max-width: 640px) { .wx-housebtn { top: auto; bottom: calc(150px + var(--safe-b)); } }
 /* The room details on a computer (2026-12-17, owner: "make sure the desktop version is well suited"): a panel docked at the
    side opposite the room's name, under the top buttons, the facts as tiles and the actions side by side; the room stays
@@ -475,23 +475,23 @@ html[dir="rtl"] .wx-details.is-desk { inset: calc(78px + var(--safe-t)) auto cal
 .wx-set-row .wx-switch { position: relative; flex: none; display: inline-block; width: 38px; height: 22px; border-radius: 999px; background: rgba(36, 52, 60, 0.22); transition: background 0.2s ease; }
 .wx-set-row .wx-switch b { position: absolute; top: 3px; inset-inline-start: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: inset-inline-start 0.2s ease; }
 .wx-set-row .wx-switch.is-on { background: #24343c; }
-.wx-set-row .wx-switch.is-on b { inset-inline-start: 19px; background: #ffed9c; }
+.wx-set-row .wx-switch.is-on b { inset-inline-start: 19px; background: #5e8fa6; }
 .wx-set-speed { padding: 10px 6px 4px; }
 .wx-set-speed > span { display: block; margin-bottom: 8px; }
 .wx-set-speed > div { display: flex; gap: 6px; }
 .wx-set-speed button { flex: 1; min-height: 36px; border: 0; border-radius: 999px; background: rgba(36, 52, 60, 0.08); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 .wx-set-speed button:hover { background: rgba(36, 52, 60, 0.16); }
-.wx-set-speed button.is-on { background: #24343c; color: #ffed9c; }
+.wx-set-speed button.is-on { background: #24343c; color: #9cc2d4; }
 
 /* The play button's offer outside the guided walkthrough (owner 12-18): its own colour until first pressed, and a soft
    pulse of light for a few moments each time the visitor arrives in a room on their own. */
-.wx-mid.is-first { background: #ffed9c; color: #24343c; }
+.wx-mid.is-first { background: #5e8fa6; color: #fff; }
 .wx-mid.is-invite { animation: wx-invite 1.4s ease-in-out 3; }
 @keyframes wx-invite {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 237, 156, 0.0), 0 0 0 0 rgba(255, 237, 156, 0); }
-  45% { box-shadow: 0 0 0 7px rgba(255, 237, 156, 0.55), 0 0 26px 10px rgba(255, 237, 156, 0.55); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(94, 143, 166, 0.0), 0 0 0 0 rgba(94, 143, 166, 0); }
+  45% { box-shadow: 0 0 0 7px rgba(94, 143, 166, 0.55), 0 0 26px 10px rgba(94, 143, 166, 0.55); }
 }
-@media (prefers-reduced-motion: reduce) { .wx-mid.is-invite { animation: none; box-shadow: 0 0 0 5px rgba(255, 237, 156, 0.5); } }
+@media (prefers-reduced-motion: reduce) { .wx-mid.is-invite { animation: none; box-shadow: 0 0 0 5px rgba(94, 143, 166, 0.5); } }
 
 /* Every round top button the same: 44 px circle, 20 px icon (owner 12-18). */
 .wx-iconbtn { width: 44px; height: 44px; flex: none; padding: 0; }
@@ -520,7 +520,7 @@ html.touch .wx-load-device { display: none; } /* real touch devices, and inside 
 html.small .wx-label.is-go { width: 26px; height: 26px; min-height: 0; padding: 0; justify-content: center; gap: 0; border-radius: 50%; font-size: 0; color: transparent; overflow: visible; }
 html.small .wx-label.is-go::before { width: 10px; height: 10px; }
 html.small .wx-label.is-go::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; }
-html.small .wx-label.is-go.is-picked { background: #ffed9c; border-color: #24343c; }
+html.small .wx-label.is-go.is-picked { background: #5e8fa6; border-color: #fff; }
 html.small .wx-label.is-go.is-picked::before { background: #24343c; }
 .wx-dotpop { position: absolute; left: 0; top: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 120px; max-width: 220px; padding: 10px 16px; border-radius: 16px; background: #fbf4eb; color: #24343c; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3); pointer-events: auto; cursor: pointer; text-align: center; animation: wx-pop 0.16s ease-out; }
 .wx-dotpop b { font-size: 15px; font-weight: 800; }
@@ -531,13 +531,13 @@ html.small .wx-label.is-go.is-picked::before { background: #24343c; }
 .wx-dotpop { min-width: 170px; padding: 12px 16px 12px; gap: 4px; }
 .wx-dotpop small { font-size: 13px; font-weight: 600; opacity: 0.75; }
 .wx-dotpop .wx-dotpop-go { margin-top: 6px; padding: 8px 18px; border-radius: 999px; background: #24343c; color: #fff; opacity: 1; font-size: 14px; font-weight: 800; }
-.wx-dotpop:hover .wx-dotpop-go { background: #ffed9c; color: #24343c; }
+.wx-dotpop:hover .wx-dotpop-go { background: #5e8fa6; color: #fff; }
 /* Phones: minimap only after the bar's plan button; whole-plan button at the bar's free end (owner 12-19) */
 .wx-phone-only { display: none !important; }
 html.small .wx-bar-room .wx-sep.wx-phone-only { display: block !important; }
 html.small .wx-bar-room .wx-planfull { display: inline-flex !important; }
 html.small:not(.mini-on) .minimap { display: none !important; }
-html.small .wx-planbtn.is-on { background: rgba(255, 237, 156, 0.18); color: #ffed9c; }
+html.small .wx-planbtn.is-on { background: rgba(94, 143, 166, 0.3); color: #cfe2ea; }
 html.small .wx-bar-room .wx-planbtn { font-size: 13px; gap: 6px; padding: 0 6px; }
 html.small .wx-bar-room .wx-planbtn svg { width: 22px; height: 22px; }
 .wx.wx-plan-tour[data-screen="plan"] .wx-bar-room .wx-planfull { display: none !important; }
@@ -571,7 +571,7 @@ html.touch:not(.small) .tour-door::before { width: 9px; height: 9px; }
 
 /* Skip the whole intro (owner 12-19): shown only while the landing film, street stop and rise play. */
 .wx-intro-skip { position: absolute; bottom: calc(24px + var(--safe-b)); inset-inline-end: 20px; z-index: 6; min-height: 44px; padding: 0 20px; background: #24343c; border: 1px solid rgba(255, 255, 255, 0.35); pointer-events: auto; transition: opacity 0.3s ease, visibility 0s; }
-@media (hover: hover) { .wx-intro-skip:hover { background: #FFED9C; color: #24343c; } }
+@media (hover: hover) { .wx-intro-skip:hover { background: #5e8fa6; color: #fff; } }
 .wx:not([data-screen="descent"]):not([data-screen="facade"]) .wx-intro-skip { opacity: 0; visibility: hidden; pointer-events: none; }
 /* Phones: the minimap opens in the middle, large; sideways its long side runs across (owner 12-19) */
 html.small.mini-on .minimap, html.small.mini-on .minimap.is-open { left: 50% !important; top: 50% !important; bottom: auto !important; right: auto !important; z-index: 30; transform-origin: 50% 50%; transform: translate(-50%, -50%) scale(var(--mm-k, 2)); box-shadow: 0 0 0 100vmax rgba(20, 26, 30, 0.35), 0 8px 22px rgba(0, 0, 0, 0.22); }
@@ -597,14 +597,14 @@ html.small .wx-label.is-go.is-picked { width: 19px; height: 19px; }
 /* the minimap's own Outside the house (phones) */
 .minimap-out[hidden] { display: none !important; }
 .minimap-out { display: block; margin: 5px auto 0; padding: 2px 7px; border: 0; border-radius: 999px; background: #24343c; color: #fff; font-family: 'Almarai', system-ui, sans-serif; font-size: 5.5px; font-weight: 700; line-height: 1.5; white-space: nowrap; cursor: pointer; }
-html.small .minimap-out:active, .minimap-out:hover { background: #ffed9c; color: #24343c; }
+html.small .minimap-out:active, .minimap-out:hover { background: #5e8fa6; color: #fff; }
 @media (orientation: landscape) { html.small.mini-on .minimap-out { transform: rotate(90deg); margin: 16px auto 14px; } }
 /* The plan's room window in solid colours (owner 12-19: "seems faded, change the colours"): charcoal, white words, yellow Go in */
 .wx-dotpop { background: #24343c; color: #fff; border: 2px solid #fff; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4); }
 .wx-dotpop b { color: #fff; }
 .wx-dotpop small { color: #fff; opacity: 1; font-weight: 700; }
 .wx-dotpop::after { background: #24343c; border-right: 2px solid #fff; border-bottom: 2px solid #fff; bottom: -8px; }
-.wx-dotpop .wx-dotpop-go { background: #ffed9c; color: #24343c; }
+.wx-dotpop .wx-dotpop-go { background: #5e8fa6; color: #fff; }
 .wx-dotpop:hover .wx-dotpop-go { background: #fff; color: #24343c; }
 /* Pull to leave the floor (owner 12-19, Instagram-style ring) */
 .wx-pullout { position: absolute; z-index: 6; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; transition: opacity 0.15s; }
@@ -623,3 +623,16 @@ html.small .minimap-out:active, .minimap-out:hover { background: #ffed9c; color:
 .wx-dotpop { animation: wx-dotpop-in 0.18s ease-out; transform-origin: 50% 100%; }
 .wx-dotpop.is-side { transform-origin: 50% 50%; }
 @keyframes wx-dotpop-in { from { opacity: 0; scale: 0.85; } to { opacity: 1; scale: 1; } }
+/* Minimap chips row: whole plan + outside (owner 12-19); the bar's own whole-plan button goes */
+.minimap-chips { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
+.minimap-chips .minimap-out { margin: 0; }
+html.small .wx-bar-room .wx-planfull, html.small .wx-bar-room .wx-sep.wx-phone-only { display: none !important; }
+@media (orientation: landscape) { html.small.mini-on .minimap-chips { flex-direction: column; align-items: center; margin: 4px 0 0; } html.small.mini-on .minimap-out { margin: 14px 0; } }
+
+/* Accent is steel blue now (owner 12-19 picked #5E8FA6 over yellow): white words and dots on it */
+.wx-mid.is-call, .wx-mid.is-first, .wx-menu button[aria-current="true"], .wx-second:hover, .wx-label.is-go.is-hot, .wx-label.is-go:hover { color: #fff; }
+.wx-mid.is-call svg, .wx-mid.is-first svg { color: #fff; fill: currentColor; }
+.wx-label.is-go.is-hot::before, .wx-label.is-go:hover::before, .tour-door.is-hot::before, .tour-door:hover::before, html.small .wx-label.is-go.is-picked::before { background: #fff !important; }
+html.small .wx-label.is-go.is-picked { border-color: #fff; }
+.wx-dotpop .wx-dotpop-go { color: #fff; }
+.wx-dotpop:hover .wx-dotpop-go { background: #fff; color: #24343c; }
