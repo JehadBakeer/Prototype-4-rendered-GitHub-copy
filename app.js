@@ -95,7 +95,9 @@
   const coverPlace = (w, h) => {
     const box = stageBox();
     let scale = Math.max(box.width / w, box.height / h);
-    if (w * scale * 0.64 > box.width) scale = box.width / (w * 0.64);
+    /* Phones fill the screen whatever it crops (2026-12-19, owner picked "fill by cropping" over bars on an upright phone). */
+    const phone = window.SiteTouch && SiteTouch.small;
+    if (!phone && w * scale * 0.64 > box.width) scale = box.width / (w * 0.64);
     return { x: (box.width - w * scale) / 2, y: (box.height - h * scale) / 2, w: w * scale, h: h * scale };
   };
   const containPlace = (w, h) => {
