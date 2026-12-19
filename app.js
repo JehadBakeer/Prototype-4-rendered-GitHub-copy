@@ -679,7 +679,7 @@
     if (mode !== 'building' || !orbit) return;
     if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
     if (REST && !orbitLive) {
-      if (drag && event.pointerId === drag.id && openingOver && Math.abs(event.clientX - drag.x) > 6) { drag.moved = true; wantOrbit(); }
+      if (drag && event.pointerId === drag.id && openingOver && Math.abs(event.clientX - drag.x) > 6) { drag.moved = true; wantOrbit(); if (!orbitLive) window.dispatchEvent(new CustomEvent('site-orbit-wanted')); }
       if (pointer && !busy && openingOver) setHover(floorAt(pointer.x, pointer.y));
       return;
     }
@@ -2544,7 +2544,9 @@
          (sharpenLater). Never both films at once. */
       const sharpSrc = dragSrc ? orbit.video : null;
       const firstSrc = dragSrc || orbit.video;
-      const orbitCalm = () => busy || !!(window.Walkthrough && Walkthrough.prefetching);
+      /* At the house the orbit comes first; inside, the rooms ahead do (owner 12-19, iPhone on 3G: "sometimes the orbit
+         doesn't work": it waited behind the floor films and the rooms ahead, so a drag at the rest view did nothing). */
+      const orbitCalm = () => mode !== 'building' && !!(window.Walkthrough && Walkthrough.prefetching);
       const films = filmsGo.then(() => fetchWhole(firstSrc, tell('forward'), orbitCalm)
         .catch(() => (firstSrc === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward'), orbitCalm).catch(() => 'orbit-drag.mp4') : firstSrc)));
       /* The opening film first, alone on the connection (owner 12-17: "there should be no change to how fast the site
@@ -2609,7 +2611,12 @@
       plans.floors.forEach(planImage);
       /* REST: the orbit film starts downloading once the rooms ahead are in (keepRest -> wantOrbit) or at the first drag
          on the house, whichever comes first. */
-      if (REST) orbitWanted.then(startFilms);
+      /* Started as soon as Start is pressed (the opening film is already in memory, so the intro leaves the line free),
+         or at the first drag, whichever comes first. */
+      if (REST) {
+        orbitWanted.then(startFilms);
+        if (window.SiteStarted) wantOrbit(); else window.addEventListener('site-start', () => wantOrbit(), { once: true });
+      }
       /* The sharp orbit film (PERFORMANCE PHASE 01): fetched after the interaction copy, once nothing nearer is loading,
          then swapped in under cover: while the visitor is inside (the orbit is behind a plan or a room), or while the
          house stands perfectly still. From then on it is the film the house rests and turns slowly on, and the copy goes

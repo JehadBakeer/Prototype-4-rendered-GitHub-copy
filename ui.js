@@ -686,6 +686,13 @@
     const p = Math.round(clamp(e.detail || 0, 0, 0.99) * 100);
     $.restHint.textContent = ar() ? `${t('orbitLoading')} ${num(p)}٪` : `${t('orbitLoading')} ${p}%`;
   });
+  /* A drag on the house before the orbit is in: the hint comes back with how far it has come (owner 12-19). */
+  window.addEventListener('site-orbit-wanted', () => {
+    if (screen !== 'rest' || window.SiteOrbitLive) return;
+    const p = Math.round(clamp(window.SiteOrbitProgress || 0, 0, 0.99) * 100);
+    $.restHint.textContent = ar() ? `${t('orbitLoading')} ${num(p)}٪` : `${t('orbitLoading')} ${p}%`;
+    flashHint();
+  });
   window.addEventListener('site-orbit-live', () => { if (screen === 'rest') $.restHint.textContent = t(touch ? 'restHintOrbitTouch' : 'restHintOrbit'); });
   /* Fewer things on the rest view (owner 12-18: "too many UI elements"): the hint shows for a few seconds, then fades;
      the floors are picked on the house itself (the floor buttons stay in the page for keyboards and screen readers). */
