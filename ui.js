@@ -135,6 +135,7 @@
     nextShort: ['التالي', 'Next'],
     prevShort: ['السابق', 'Back'],
     skip: ['تخطي', 'Skip'],
+    skipIntro: ['تخطي المقدمة إلى المنزل', 'Skip the intro to the house view'],
     skipLabel: ['تخطي إلى مخطط الدور الأرضي', 'Skip to the ground floor plan'],
     goRoom: (room) => [`الذهاب إلى ${room}`, `Go to ${room}`],
     call: ['اتصال', 'Call'],
@@ -200,6 +201,7 @@
       <button class="wx-cta wx-load-play" type="button" data-el="playBtn" data-t="startTour" hidden></button>
     </div>
     <div class="wx-fader" data-el="fader"></div>
+    <button class="wx-pill wx-intro-skip" type="button" data-el="introSkip"></button>
     <header class="wx-top" data-el="top">
       <div class="wx-brand"><b data-t="brand"></b><span>A28</span></div>
       <div class="wx-tools">
@@ -305,6 +307,8 @@
     $.lang0.textContent = t('lang');
     $.lang0.lang = ar() ? 'en' : 'ar';
     $.skipBtn.innerHTML = `<span>${t('skip')}</span>`;
+    $.introSkip.textContent = t('skip');
+    $.introSkip.setAttribute('aria-label', t('skipIntro'));
     $.skipBtn.setAttribute('aria-label', t('skipLabel'));
     labelsLevel = -1;
     $.infoBtn.setAttribute('aria-label', t('details'));
@@ -648,17 +652,29 @@
     const began = performance.now();
     if (g) g.welcome();
     const ok = await h.opening.toFacade();
+    if (introSkipped) return;
     if (!ok) { await h.opening.skip(); toRest(); return; }
     setScreen('facade');
     afterFacade();
     /* A brief stop at the street, then the lift (owner 12-17: "no pause at the ground, just a brief stop then rise"). */
     void began;
     await wait(600);
-    if (screen !== 'facade') return;
+    if (screen !== 'facade' || introSkipped) return;
     await h.opening.rise();
+    if (introSkipped) return;
     toRest();
   };
   $.playBtn.addEventListener('click', () => startSite());
+  /* Skip the whole intro (owner 12-19: "add a skip to the whole intro sequence"): the landing film, the street stop and the
+     rise, straight to the rest view. */
+  let introSkipped = false;
+  $.introSkip.addEventListener('click', async () => {
+    if (introSkipped || (screen !== 'descent' && screen !== 'facade')) return;
+    introSkipped = true;
+    const h = H();
+    await h.opening.skip();
+    toRest();
+  });
   /* A drag before the orbit films are in starts their download: the hint shows how far it has come. */
   window.addEventListener('site-orbit-load', (e) => {
     if (screen !== 'rest' || window.SiteOrbitLive || !window.SiteRest) return;

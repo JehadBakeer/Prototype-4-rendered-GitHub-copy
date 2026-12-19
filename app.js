@@ -1143,6 +1143,8 @@
       return true;
     }
     await seekFlight(0);
+    /* Skipped (the intro's Skip, 2026-12-19) before the film began. */
+    if (opening.done) return true;
     flightBox.style.opacity = '0';
     flightBox.hidden = false;
     return new Promise((finish) => {
@@ -1158,14 +1160,14 @@
         await seekFlight(FACADE_TIME);
         placeOpening();
         flightBox.style.opacity = '1';
-        opening.held = true;
+        if (!opening.done) opening.held = true;
         done(true);
       };
       const onVideoFrame = (now, meta) => {
         if (over) return;
         placeOpening();
         shown();
-        if (meta.mediaTime >= FACADE_TIME - 0.5 / 60) { flightVideo.pause(); opening.held = true; done(true); return; }
+        if (meta.mediaTime >= FACADE_TIME - 0.5 / 60) { flightVideo.pause(); if (!opening.done) opening.held = true; done(true); return; }
         flightVideo.requestVideoFrameCallback(onVideoFrame);
       };
       flightVideo.requestVideoFrameCallback(onVideoFrame);
@@ -1176,7 +1178,7 @@
         if (over) return;
         const t = flightVideo.currentTime;
         if (t > 0.05) { placeOpening(); shown(); }
-        if (t >= FACADE_TIME - 0.5 / 60) { flightVideo.pause(); opening.held = true; done(true); return; }
+        if (t >= FACADE_TIME - 0.5 / 60) { flightVideo.pause(); if (!opening.done) opening.held = true; done(true); return; }
         if (t < 0.05 && performance.now() - began > 2500) refused();
         else if (performance.now() - began > (FACADE_TIME + 4) * 1000) refused();
       }, 120);

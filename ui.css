@@ -266,7 +266,7 @@ html[dir="rtl"] .wx-flip svg { transform: scaleX(-1); }
 
 /* ---------- Screens ---------- */
 .wx:not([data-screen="loading"]) .wx-load { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.6s ease, visibility 0s linear 0.6s; }
-.wx[data-screen="loading"] > :not(.wx-load), .wx[data-screen="descent"] > :not(.wx-load):not(.wx-fader) { opacity: 0; visibility: hidden; pointer-events: none; }
+.wx[data-screen="loading"] > :not(.wx-load), .wx[data-screen="descent"] > :not(.wx-load):not(.wx-fader):not(.wx-intro-skip) { opacity: 0; visibility: hidden; pointer-events: none; }
 .wx:not([data-screen="facade"]):not([data-screen="orbit"]):not([data-screen="preview"]):not([data-screen="rest"]) .wx-top .wx-brand { opacity: 0; visibility: hidden; }
 .wx[data-screen="room"] .wx-top, .wx[data-screen="plan"] .wx-top, .wx[data-screen="rise"] .wx-top { opacity: 0; visibility: hidden; pointer-events: none; }
 .wx:not([data-screen="room"]) .wx-roomtop { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -568,3 +568,8 @@ html.touch:not(.small) .tour-door, html.touch:not(.small)[lang="ar"] .tour-door 
 html.touch:not(.small) .tour-door::before { width: 9px; height: 9px; }
 /* No hint on the outside house view (owner 12-19: "in the outside remove the tooltip") */
 .wx-rest-hint { display: none !important; }
+
+/* Skip the whole intro (owner 12-19): shown only while the landing film, street stop and rise play. */
+.wx-intro-skip { position: absolute; bottom: calc(24px + var(--safe-b)); inset-inline-end: 20px; z-index: 6; min-height: 44px; padding: 0 20px; background: #24343c; border: 1px solid rgba(255, 255, 255, 0.35); pointer-events: auto; transition: opacity 0.3s ease, visibility 0s; }
+@media (hover: hover) { .wx-intro-skip:hover { background: #FFED9C; color: #24343c; } }
+.wx:not([data-screen="descent"]):not([data-screen="facade"]) .wx-intro-skip { opacity: 0; visibility: hidden; pointer-events: none; }
