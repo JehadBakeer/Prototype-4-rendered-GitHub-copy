@@ -1100,7 +1100,21 @@
     if (o && !REST) await holdAt(o.endTime);
     hideFlight();
   };
-  const placeOpening = () => placeFlight(orbitPlace());
+  /* The opening fills the whole screen while it comes down to the street (2026-12-19, owner: "the phone version still has
+     the brown bars in the landing"): on a screen standing upright the orbit's place keeps most of the house's width and
+     leaves bars above and below; the film covers the screen until the rise, then eases into the rest view's place as it
+     rises, so the rest view is where it always was. */
+  const fullPlace = () => {
+    const box = stageBox();
+    const w = orbit.width;
+    const h = orbit.height;
+    const scale = Math.max(box.width / w, box.height / h);
+    return { x: (box.width - w * scale) / 2, y: (box.height - h * scale) / 2, w: w * scale, h: h * scale };
+  };
+  const placeOpening = () => {
+    const k = opening.done ? 1 : opening.rising ? smoother(clamp(opening.progress || 0, 0, 1)) : 0;
+    placeFlight(k >= 1 ? orbitPlace() : mix(fullPlace(), orbitPlace(), k));
+  };
   const seekFlight = (t) => new Promise((done) => {
     if (Math.abs(flightVideo.currentTime - t) < 0.01) { done(); return; }
     flightVideo.addEventListener('seeked', () => done(), { once: true });
@@ -1186,12 +1200,13 @@
         if (over) return;
         flightVideo.pause();
         await seekFlight(Math.max(0, end - 0.5 / 60));
+        opening.progress = 1;
         placeOpening();
         done();
       };
       const onVideoFrame = (now, meta) => {
-        placeOpening();
         opening.progress = clamp((meta.mediaTime - FACADE_TIME) / Math.max(0.1, end - FACADE_TIME), 0, 1);
+        placeOpening();
         if (!flightVideo.ended && opening.rising && !over) flightVideo.requestVideoFrameCallback(onVideoFrame);
       };
       flightVideo.requestVideoFrameCallback(onVideoFrame);
@@ -1201,6 +1216,7 @@
       watch = setInterval(() => {
         if (over) return;
         const t = flightVideo.currentTime;
+        opening.progress = clamp((t - FACADE_TIME) / Math.max(0.1, end - FACADE_TIME), 0, 1);
         placeOpening();
         if (flightVideo.ended || t >= end - 1 / 60) { done(); return; }
         if (t - from < 0.05 && performance.now() - began > 2500) refused();
