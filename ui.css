@@ -584,3 +584,9 @@ html.small .wx-label.is-go { width: 15px; height: 15px; border-width: 1.5px; bac
 html.small .wx-label.is-go::before { width: 5px; height: 5px; }
 html.small .wx-label.is-go::after { inset: -15px; }
 html.small .wx-label.is-go.is-picked { width: 19px; height: 19px; }
+.wx-dotpop.is-side::after { display: none; }
+/* Sideways phone minimap: the map turns, its words stay upright (owner 12-19) */
+@media (orientation: landscape) {
+  html.small.mini-on .minimap-target text { transform-box: fill-box; transform-origin: center; transform: rotate(90deg); }
+  html.small.mini-on .minimap-label { transform: translate(-50%, -50%) rotate(90deg) scale(0.476); }
+}

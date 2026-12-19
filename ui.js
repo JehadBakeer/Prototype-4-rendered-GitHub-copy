@@ -1307,9 +1307,40 @@
       if (item === popItem) {
         if (!on) closePop();
         else {
+          /* In the card's empty space beside the plan when there is room for it, the right side first (owner 12-19:
+             "make the window appear in the dead area on the right"); otherwise just above the room. */
+          let side = null;
+          if (sideLayout) {
+            /* sideways phone: the empty side column between the floor tabs and the start button */
+            const hr = $.planHead.getBoundingClientRect();
+            const fr = ([$.footNote, $.footMain].map((el) => el && el.getBoundingClientRect()).find((r) => r && r.height > 0)) || { top: innerHeight, height: 1 };
+            const top = hr.bottom + 8;
+            const bottom = (fr.height ? fr.top : innerHeight) - 8;
+            if (bottom - top > 80) side = { x: hr.left + hr.width / 2, w: hr.width - 16, top, bottom };
+          }
+          if (!side && cardBox && pv) {
+            const at = placeOf(pv);
+            const mid = fitMid(pv)[0] + (pv.panX || 0) + st.left;
+            const left = mid - at.ew / 2;
+            const right = mid + at.ew / 2;
+            const gR = cardBox.x + cardBox.w - right;
+            const gL = left - cardBox.x;
+            if (gR >= 132) side = { x: right + gR / 2, w: gR - 16 };
+            else if (gL >= 132) side = { x: cardBox.x + gL / 2, w: gL - 16 };
+          }
+          pop.style.maxWidth = side ? `${Math.min(220, side.w)}px` : '';
+          pop.style.minWidth = side ? `${Math.min(170, side.w)}px` : '';
+          pop.classList.toggle('is-side', !!side);
           const pw = pop.offsetWidth || 160;
-          const x = clamp(px, (cardBox ? cardBox.x : 0) + pw / 2 + 6, (cardBox ? cardBox.x + cardBox.w : innerWidth) - pw / 2 - 6);
-          pop.style.transform = `translate(${x}px, ${py - 22}px) translate(-50%, -100%)`;
+          const ph = pop.offsetHeight || 90;
+          if (side) {
+            const pad = (pv && pv.pad) || { t: 0, b: 0 };
+            const y = side.top != null ? (side.top + side.bottom) / 2 : clamp(py, cardBox.y + (pad.t || 0) + ph / 2 + 6, cardBox.y + cardBox.h - (pad.b || 0) - ph / 2 - 6);
+            pop.style.transform = `translate(${side.x}px, ${y}px) translate(-50%, -50%)`;
+          } else {
+            const x = clamp(px, (cardBox ? cardBox.x : 0) + pw / 2 + 6, (cardBox ? cardBox.x + cardBox.w : innerWidth) - pw / 2 - 6);
+            pop.style.transform = `translate(${x}px, ${py - 22}px) translate(-50%, -100%)`;
+          }
         }
       }
     });
