@@ -560,7 +560,9 @@
   /* Only once the panoramas are in the site's photoreal\ folder. */
   let realReady = false;
   /* (The site's server answers no HEAD request, so one picture is fetched whole; it is kept for when it is shown.) */
-  fileOf('photoreal/roofterrace.jpg').then(() => { realReady = true; if (room && !busy) placeButtons(); }).catch(() => {});
+  /* (PERFORMANCE PHASE 01: checked once the visit has started, not while the start screen loads: it is 0.66 MB) */
+  const checkReal = () => fileOf('photoreal/roofterrace.jpg').then(() => { realReady = true; if (room && !busy) placeButtons(); }).catch(() => {});
+  if (window.SiteStarted) setTimeout(checkReal, 0); else window.addEventListener('site-start', checkReal, { once: true });
   realButton.addEventListener('pointerdown', (event) => event.stopPropagation());
   realButton.addEventListener('click', async (event) => {
     event.stopPropagation();

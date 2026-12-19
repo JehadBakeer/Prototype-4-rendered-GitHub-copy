@@ -208,8 +208,10 @@
     preloading = true;
     const order = ['01_opening.mp3', '02_orbit.mp3', '03_ground_floor_intro.mp3', ...PARTS.map((p) => p.file), '13_kitchen_transition.mp3'];
     /* The first two lines at once; the rest once the site is up (owner 12-18: "the voice started but the animation froze"). */
+    /* (PERFORMANCE PHASE 01: and only once Start is pressed, so the other lines never compete with what the start
+       screen waits for) */
     const quiet = async () => {
-      while (!window.SiteReady) await new Promise((done) => setTimeout(done, 400));
+      while (!window.SiteReady || !window.SiteStarted) await new Promise((done) => setTimeout(done, 400));
     };
     (async () => { let n = 0; for (const file of [...new Set(order)]) { if (n++ >= 2) await quiet(); voiceOf(file); await fetchWhole(file); } })();
   };

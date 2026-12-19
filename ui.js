@@ -631,6 +631,8 @@
   const startSite = async () => {
     if (siteGo) return;
     siteGo = true;
+    window.SiteStarted = true;
+    window.dispatchEvent(new CustomEvent('site-start'));
     stopShows();
     unlockAll();
     applyMute();
