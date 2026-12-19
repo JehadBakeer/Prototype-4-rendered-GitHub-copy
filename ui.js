@@ -1696,12 +1696,12 @@
       caption(t('startDoor'), { kind: 'intro', ms: 3200 });
       setTimeout(() => {
         setBar(true);
-        if (!dragHinted && screen === 'room') { dragHinted = true; caption(t('drag'), { kind: 'hint', ms: 4500 }); }
+        if (!dragHinted && screen === 'room') { dragHinted = true; void 0 /* drag hint removed (owner 12-19: it covered a doorway button) */; }
       }, 3300);
     } else {
       firstRoomShown = true;
       setBar(true);
-      if (!dragHinted) { dragHinted = true; setTimeout(() => { if (screen === 'room') caption(t('drag'), { kind: 'hint', ms: 4500 }); }, 900); }
+      if (!dragHinted) { dragHinted = true; setTimeout(() => { if (screen === 'room') void 0 /* drag hint removed (owner 12-19: it covered a doorway button) */; }, 900); }
     }
   };
   const onPart = () => { paintMid(); paintRoom(); };
