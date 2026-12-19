@@ -1673,7 +1673,31 @@
   });
   /* Phones (owner 12-19): the bar's plan button shows / hides the minimap; the button at the
      bar's free end opens the whole plan. Computers and tablets: the plan button opens the plan. */
-  const miniOn = (on) => { document.documentElement.classList.toggle('mini-on', on); $.planBtn.classList.toggle('is-on', on); $.planBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); };
+  /* Owner 12-19: the minimap opens in the middle of the screen, its long side along the phone's long side; choosing a
+     room in it (or tapping anywhere else) hides it again. */
+  const sizeMini = () => {
+    const m = document.querySelector('.minimap');
+    if (!m || !document.documentElement.classList.contains('mini-on')) return;
+    const wide = innerWidth > innerHeight;
+    const w = m.offsetWidth || 1;
+    const hgt = m.offsetHeight || 1;
+    const [bw, bh] = wide ? [hgt, w] : [w, hgt];
+    const k = Math.max(1, Math.min((innerWidth * 0.86) / bw, (innerHeight * (wide ? 0.58 : 0.6)) / bh));
+    m.style.setProperty('--mm-k', k.toFixed(3));
+  };
+  const miniOn = (on) => {
+    document.documentElement.classList.toggle('mini-on', on);
+    $.planBtn.classList.toggle('is-on', on);
+    $.planBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) requestAnimationFrame(sizeMini);
+  };
+  addEventListener('resize', () => requestAnimationFrame(sizeMini));
+  window.addEventListener('walk-door', () => { if (document.documentElement.classList.contains('mini-on')) miniOn(false); });
+  document.addEventListener('pointerdown', (e) => {
+    if (!document.documentElement.classList.contains('mini-on')) return;
+    if (e.target.closest && e.target.closest('.minimap, [data-el="planBtn"]')) return;
+    miniOn(false);
+  }, true);
   $.planBtn.addEventListener('click', () => {
     if (document.documentElement.classList.contains('small')) miniOn(!document.documentElement.classList.contains('mini-on'));
     else openPlanFromRoom();

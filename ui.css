@@ -573,3 +573,9 @@ html.touch:not(.small) .tour-door::before { width: 9px; height: 9px; }
 .wx-intro-skip { position: absolute; bottom: calc(24px + var(--safe-b)); inset-inline-end: 20px; z-index: 6; min-height: 44px; padding: 0 20px; background: #24343c; border: 1px solid rgba(255, 255, 255, 0.35); pointer-events: auto; transition: opacity 0.3s ease, visibility 0s; }
 @media (hover: hover) { .wx-intro-skip:hover { background: #FFED9C; color: #24343c; } }
 .wx:not([data-screen="descent"]):not([data-screen="facade"]) .wx-intro-skip { opacity: 0; visibility: hidden; pointer-events: none; }
+/* Phones: the minimap opens in the middle, large; sideways its long side runs across (owner 12-19) */
+html.small.mini-on .minimap, html.small.mini-on .minimap.is-open { left: 50% !important; top: 50% !important; bottom: auto !important; right: auto !important; z-index: 30; transform-origin: 50% 50%; transform: translate(-50%, -50%) scale(var(--mm-k, 2)); box-shadow: 0 0 0 100vmax rgba(20, 26, 30, 0.35), 0 8px 22px rgba(0, 0, 0, 0.22); }
+@media (orientation: landscape) {
+  html.small.mini-on .minimap, html.small.mini-on .minimap.is-open { transform: translate(-50%, -50%) rotate(-90deg) scale(var(--mm-k, 2)); }
+}
+@media (orientation: landscape) { html.small.mini-on .minimap-floor { display: none; } }
