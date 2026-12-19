@@ -599,7 +599,7 @@
   const paintPlanBar = () => {
     const g = G();
     const on = screen === 'plan' && !!(g && g.running) && !sheet;
-    root.classList.toggle('wx-plan-tour', on);
+    if (root.classList.contains('wx-plan-tour') !== on) { root.classList.toggle('wx-plan-tour', on); if (screen === 'plan') { try { relayout(); } catch (error) { /* not set up yet */ } } }
   };
   window.addEventListener('guide', (event) => {
     const d = event.detail || {};
@@ -990,7 +990,9 @@
     } else {
       ['left', 'right', 'width', 'insetInline', 'bottom'].forEach((k) => { head.style[k] = ''; foot.style[k] = ''; });
       const top = head.getBoundingClientRect().bottom + gap;
-      const footH = foot.getBoundingClientRect().height || 120;
+      let footH = foot.getBoundingClientRect().height || 120;
+      /* the guide's bar and its captions sit under the card while the floor's tour runs (owner 12-19 "ui overlap") */
+      if (root.classList.contains('wx-plan-tour')) footH = Math.max(footH, 178);
       const bottom = vh - footH - gap;
       const maxW = Math.min(vw - safeL - safeR - 24, 1400);
       const w = maxW;
@@ -1351,7 +1353,8 @@
             /* sideways phone: the empty side column between the floor tabs and the start button */
             const hr = $.planHead.getBoundingClientRect();
             const fr = ([$.footNote, $.footMain].map((el) => el && el.getBoundingClientRect()).find((r) => r && r.height > 0)) || { top: innerHeight, height: 1 };
-            const top = hr.bottom + 8;
+            const hbr = $.houseBtn.classList.contains('is-col') ? $.houseBtn.getBoundingClientRect() : null;
+            const top = (hbr && hbr.height ? hbr.bottom : hr.bottom) + 8;
             const bottom = (fr.height ? fr.top : innerHeight) - 8;
             if (bottom - top > 80) side = { x: hr.left + hr.width / 2, w: hr.width - 16, top, bottom };
           }
@@ -2264,6 +2267,12 @@
   };
   requestAnimationFrame(tick);
   window.addEventListener('resize', () => relayout());
+  /* Safari's toolbar shows and hides as you scroll or tap (owner 12-19 "ui overlap"): lay the plan out again when the
+     visible area changes, and once more after the toolbar's slide has settled. */
+  let vvTimer = 0;
+  const onViewport = () => { relayout(); clearTimeout(vvTimer); vvTimer = setTimeout(() => relayout(), 380); };
+  if (window.visualViewport) visualViewport.addEventListener('resize', onViewport);
+  addEventListener('orientationchange', onViewport);
   window.addEventListener('orientationchange', () => setTimeout(() => relayout(), 300));
 
   /* ---------- Keys (board 10): Space pauses, Esc closes or goes back, the arrows step through the rooms ---------- */
