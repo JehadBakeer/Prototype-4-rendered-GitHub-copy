@@ -606,3 +606,20 @@ html.small .minimap-out:active, .minimap-out:hover { background: #ffed9c; color:
 .wx-dotpop::after { background: #24343c; border-right: 2px solid #fff; border-bottom: 2px solid #fff; bottom: -8px; }
 .wx-dotpop .wx-dotpop-go { background: #ffed9c; color: #24343c; }
 .wx-dotpop:hover .wx-dotpop-go { background: #fff; color: #24343c; }
+/* Pull to leave the floor (owner 12-19, Instagram-style ring) */
+.wx-pullout { position: absolute; z-index: 6; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; transition: opacity 0.15s; }
+.wx-pullout svg { width: 40px; height: 40px; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.3)); }
+.wx-pull-track { fill: rgba(36, 52, 60, 0.85); stroke: rgba(255, 255, 255, 0.35); stroke-width: 3; }
+.wx-pull-fill { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: calc(100 - var(--k, 0) * 100); transform: rotate(-90deg); transform-origin: 20px 20px; }
+.wx-pull-arrow { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transform-origin: 20px 20px; transform: rotate(-90deg); }
+.wx-pullout span { padding: 5px 12px; border-radius: 999px; background: rgba(36, 52, 60, 0.88); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.wx-pullout.is-armed .wx-pull-track { fill: #fff; }
+.wx-pullout.is-armed .wx-pull-arrow { stroke: #24343c; }
+.wx-pullout.is-armed svg { animation: wx-pull-pop 0.22s ease-out; }
+.wx-pullout.is-armed span { background: #fff; color: #24343c; }
+@keyframes wx-pull-pop { 0% { transform: scale(1); } 50% { transform: scale(1.18); } 100% { transform: scale(1); } }
+/* The room window grows where it stands (owner 12-19: "starts at the top left corner then moves"): the opening animation
+   no longer overrides its placing transform. */
+.wx-dotpop { animation: wx-dotpop-in 0.18s ease-out; transform-origin: 50% 100%; }
+.wx-dotpop.is-side { transform-origin: 50% 50%; }
+@keyframes wx-dotpop-in { from { opacity: 0; scale: 0.85; } to { opacity: 1; scale: 1; } }

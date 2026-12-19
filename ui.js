@@ -1268,10 +1268,13 @@
     const size = sizeOf(item.stop);
     const sizeLine = size ? `${t('metres', fmt(size.small), fmt(size.big))}${ar() ? '، ' : ' · '}${t('about', num(size.area))}` : '';
     pop.innerHTML = `<b>${roomName(item.stop)}</b>${sizeLine ? `<small>${sizeLine}</small>` : ''}<span class="wx-dotpop-go">${ar() ? 'ادخل الغرفة' : 'Go in'}</span>`;
+    pop.style.visibility = 'hidden';
     pop.hidden = false;
     if (!pop.parentNode) $.labels.append(pop);
     const h = H();
     if (h) paintLabels(h.planLevel, stageRect());
+    pop.style.visibility = '';
+    pop.style.animation = 'none'; void pop.offsetWidth; pop.style.animation = '';
   };
   const closePop = () => { popItem = null; pop.hidden = true; labelItems.forEach((i) => i.el.classList.remove('is-picked')); };
   document.addEventListener('pointerdown', (e) => { if (popItem && !e.target.closest('.wx-dotpop, .wx-label') && e.target !== $.hit) closePop(); }, true);
@@ -1486,6 +1489,12 @@
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
       const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      if (gesture.pinch.zoom <= 1.01 && (d < gesture.pinch.d || pull > 0) && d / Math.max(10, gesture.pinch.d) < 1.02) {
+        gesture.moved = true;
+        gesture.pulling = true;
+        pullSet((gesture.pinch.d - d) * 0.9);
+        return;
+      }
       pv.zoom = gesture.pinch.zoom;
       pv.panX = gesture.pinch.pan[0] + (mid[0] - gesture.pinch.mid[0]);
       pv.panY = gesture.pinch.pan[1] + (mid[1] - gesture.pinch.mid[1]);
@@ -1508,6 +1517,7 @@
   });
   const endPointer = (event) => {
     pointers.delete(event.pointerId);
+    if (gesture && gesture.pulling) { gesture.pulling = false; pullRelease(); }
     if (pointers.size === 1 && gesture) {
       const [p] = [...pointers.values()];
       gesture = { moved: true, start: p, pan: [pv.panX, pv.panY], pinch: null };
@@ -2269,40 +2279,83 @@
      out; then it should make you feel that a big pinch/scroll will take you out; if it's small it doesn't complete"): a
      longer pull (PULL), the film follows with growing resistance, a gesture that began zoomed in never pulls, and the
      wheel pulls the same way as the pinch. */
+  /* 12-19 owner ("it looks like a glitch, not something intentional; add a vibration and/or a sound", with a video of
+     Instagram's pull-to-turn-on): the plan gives a little under the pull, a ring fills with "keep going to leave the
+     house"; once full it turns yellow, the phone ticks (vibration + tap sound) and reads "let go to leave"; letting go
+     then leaves the floor the normal way, letting go early springs back. The wheel and the trackpad "let go" when they
+     stop for a moment. */
   const PULL = 120;
   let pull = 0;
   let pullTimer = 0;
   let pullAnim = 0;
-  const pullBy = (dy) => {
-    const h = H();
-    if (!h || !h.peekOut || h.busy || h.mode !== 'floor') return;
-    cancelAnimationFrame(pullAnim);
-    pull = clamp(pull + dy, 0, PULL);
+  let pullArmed = false;
+  const pullEl = document.createElement('div');
+  pullEl.className = 'wx-pullout';
+  pullEl.hidden = true;
+  pullEl.innerHTML = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" class="wx-pull-track"/><circle cx="20" cy="20" r="16" class="wx-pull-fill" pathLength="100"/><path d="M14 20h12M20 14l-6 6 6 6" class="wx-pull-arrow"/></svg><span></span>';
+  $.plan.append(pullEl);
+  const paintPull = () => {
+    const k = Math.min(1, pull / PULL);
+    if (pull <= 0.5) { pullEl.hidden = true; if (pv && pv.zoom < 1) { pv.zoom = 1; applyPlan(); } return; }
+    pullEl.hidden = false;
+    if (cardBox) {
+      const pb = (pv && pv.pad && pv.pad.b) || 0;
+      pullEl.style.left = `${cardBox.x + cardBox.w / 2}px`;
+      pullEl.style.top = `${cardBox.y + cardBox.h - pb - 16}px`;
+    }
+    pullEl.style.setProperty('--k', k.toFixed(3));
+    const armed = k >= 1;
+    if (armed !== pullArmed) {
+      pullArmed = armed;
+      pullEl.classList.toggle('is-armed', armed);
+      if (armed) {
+        try { if (navigator.vibrate) navigator.vibrate(14); } catch (error) { /* not on this device */ }
+        if (window.Sound) Sound.play('tick');
+      }
+    }
+    pullEl.querySelector('span').textContent = armed ? (ar() ? 'اترك للخروج من المنزل' : 'Let go to leave the house') : (ar() ? 'واصل للخروج من المنزل' : 'Keep going to leave the house');
+    /* the plan gives a little, more slowly the further it goes */
+    if (pv) { pv.zoom = 1 - 0.06 * k * (2 - k); applyPlan(); }
+  };
+  const pullRelease = () => {
     clearTimeout(pullTimer);
-    if (pull >= PULL) {
+    cancelAnimationFrame(pullAnim);
+    const h = H();
+    if (pullArmed && h && !h.busy && h.mode === 'floor') {
+      pull = 0;
+      pullArmed = false;
+      pullEl.classList.remove('is-armed');
+      paintPull();
       const g = G();
       if (g && g.running) g.stop();
       planCtx.back = null;
       wheelUntil = performance.now() + 100000;
-      pull = 0;
       unlockAll();
-      h.leaveFrom(1);
+      if (window.Sound) Sound.play('leave');
+      h.exitFloor();
       return;
     }
-    { const k = pull / PULL; h.peekOut(k * (0.55 + 0.45 * k)); }
-    /* let go: the film eases back and the plan is as it was */
-    pullTimer = setTimeout(() => {
-      const from = pull;
-      const t0 = performance.now();
-      const back = () => {
-        const k = Math.min(1, (performance.now() - t0) / 260);
-        pull = from * (1 - easeOut(k));
-        const hh = H();
-        if (hh && hh.peekOut) { const kk = pull / PULL; hh.peekOut(kk * (0.55 + 0.45 * kk)); }
-        if (k < 1) pullAnim = requestAnimationFrame(back); else { pull = 0; if (hh && hh.peekOut) hh.peekOut(0); }
-      };
-      pullAnim = requestAnimationFrame(back);
-    }, 300);
+    const from = pull;
+    const t0 = performance.now();
+    const back = () => {
+      const k = Math.min(1, (performance.now() - t0) / 240);
+      pull = from * (1 - easeOut(k));
+      paintPull();
+      if (k < 1) pullAnim = requestAnimationFrame(back); else { pull = 0; paintPull(); }
+    };
+    pullAnim = requestAnimationFrame(back);
+  };
+  const pullSet = (v) => {
+    const h = H();
+    if (!h || h.busy || h.mode !== 'floor') return;
+    cancelAnimationFrame(pullAnim);
+    pull = clamp(v, 0, PULL * 1.1);
+    paintPull();
+  };
+  const pullBy = (dy) => {
+    pullSet(pull + dy);
+    clearTimeout(pullTimer);
+    pullTimer = setTimeout(pullRelease, 280);
   };
   let gestureZoom = 1;
   const wheelStep = (into) => {
@@ -2360,7 +2413,7 @@
     /* the wheel down on the plan pulls the way out like the pinch (only with the plan fully zoomed out) */
     if (screen === 'plan' && pv && (dy > 0 || pull > 0)) {
       if (gestureZoom > 1.01 || pv.zoom > 1.01) { wheelSum = 0; return; }
-      pullBy(dy * 0.45);
+      pullBy(dy * 0.8);
       return;
     }
     wheelSum += dy;
