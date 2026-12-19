@@ -671,6 +671,9 @@
   $.introSkip.addEventListener('click', async () => {
     if (introSkipped || (screen !== 'descent' && screen !== 'facade')) return;
     introSkipped = true;
+    /* The guide's welcome stops with it (owner 12-19: "it doesn't skip the voice"). */
+    const g = G();
+    if (g && g.hush) g.hush();
     const h = H();
     await h.opening.skip();
     toRest();
