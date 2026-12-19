@@ -1,3 +1,10 @@
+/* One screen-frame wait shared by every script (PERFORMANCE PHASE 01): the guide, the interface, the walkthrough and
+   app.js each awaited frames in loops of their own, up to ~630 frame callbacks a second on a plan (measured); now all
+   the waiters of a frame share one callback. */
+window.SiteFrame = (() => {
+  let next = null;
+  return () => next || (next = new Promise((done) => requestAnimationFrame((t) => { next = null; done(t); })));
+})();
 /* Phones and tablets (2026-12-13, owner: "i want to make a phone version of the site", "make sure it works for ios and
    android with tablets and ipads"). One site for every screen: on a touch screen this file
    - marks the page (html.touch, and html.small on a phone) so the interface can fit itself to a finger,

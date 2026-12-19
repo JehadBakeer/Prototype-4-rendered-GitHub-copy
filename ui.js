@@ -26,7 +26,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch = !!(window.SiteTouch && window.SiteTouch.touch);
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
+  const frame = window.SiteFrame || (() => new Promise((done) => requestAnimationFrame(done)));
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const smooth = (t) => t * t * (3 - 2 * t);
   const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
@@ -745,10 +745,12 @@
      I'm in the resting spot, didn't we agree on making it load at the start"): the two-minute limit let Start show on a
      slow connection with the orbit still coming in behind the rest view. Only if the orbit's loading itself fails does
      Start show without it. */
+  /* PERFORMANCE PHASE 01 (owner 12-19 chose "Follow the new brief"): Start waits only for what the first view needs,
+     the opening film and the 3D model the floor lights use (window.SiteLiveReady), not the orbit films, which load
+     behind the visit (app.js films / sharpenLater). The rule above is kept in git history (35d33ec, cb430e8). */
   const beginWhenAll = () => {
     if (!window.SiteRest || window.SiteOrbitLive) { begin(); return; }
-    window.addEventListener('site-orbit-live', begin, { once: true });
-    setTimeout(() => { if (window.SiteOrbitReady) window.SiteOrbitReady.catch(begin); }, 0);
+    Promise.resolve(window.SiteLiveReady).then(begin, begin);
   };
   if (window.SiteReady) beginWhenAll(); else window.addEventListener('site-ready', beginWhenAll, { once: true });
 
@@ -1162,11 +1164,14 @@
     /* The room buttons come in WITH the plan (owner 12-18: "fix the timing on the icons in the plans"): the plan no
        longer moves while the card settles, so they fade in as it settles instead of popping in after it. */
     const show = screen === 'plan' && pv && h && h.mode === 'floor';
-    if (!show) { $.marks.style.display = 'none'; $.markLabel.hidden = true; $.labels.style.display = 'none'; return; }
+    /* style written only when it changes (PERFORMANCE PHASE 01: rewritten every frame, each forcing the layout read below) */
+    const put = (el, prop, v) => { if (el.style[prop] !== v) el.style[prop] = v; };
+    if (!show) { put($.marks, 'display', 'none'); if (!$.markLabel.hidden) $.markLabel.hidden = true; put($.labels, 'display', 'none'); return; }
     const fadeIn = pv.mix == null ? 1 : clamp(pv.mix / 0.6, 0, 1);
-    $.marks.style.display = '';
-    $.labels.style.display = '';
-    $.marks.style.opacity = $.labels.style.opacity = fadeIn >= 1 ? '' : String(fadeIn);
+    put($.marks, 'display', '');
+    put($.labels, 'display', '');
+    put($.marks, 'opacity', fadeIn >= 1 ? '' : String(fadeIn));
+    put($.labels, 'opacity', fadeIn >= 1 ? '' : String(fadeIn));
     const level = h.planLevel;
     const st = stageRect();
     paintLabels(level, st);
@@ -2218,9 +2223,11 @@
       else if (h.opening.rising) p = 0.12 * h.opening.progress;
       else p = 0.12 + 0.88 * (h.orbitTour.progress || 0);
     } else if (screen === 'room') { const g = G(); p = g && g.running ? g.floorProgress() : p; }
-    $.progFill.style.width = `${(clamp(p, 0, 1) * 100).toFixed(2)}%`;
-    if (screen === 'plan') paintMarks();
-    else { $.marks.style.display = 'none'; $.markLabel.hidden = true; }
+    /* written only when changed (PERFORMANCE PHASE 01: the same values were written every frame) */
+    const width = `${(clamp(p, 0, 1) * 100).toFixed(2)}%`;
+    if (width !== lastProg) { lastProg = width; $.progFill.style.width = width; }
+    if (screen === 'plan') paintMarksIfChanged();
+    else { if ($.marks.style.display !== 'none') $.marks.style.display = 'none'; if (!$.markLabel.hidden) $.markLabel.hidden = true; }
     if (capTarget && !$.caption.hidden) placeLine();
     if (screen === 'room') {
       const w = W();
@@ -2231,7 +2238,27 @@
     /* A scene that does not come (board 12): the last picture stays, with a way to try again or go to the plan. */
     const stuck = (h.busy || (W() && W().busy)) && ['room', 'plan', 'rise'].includes(screen);
     if (stuck) { if (!busySince) busySince = performance.now(); } else busySince = 0;
-    $.trouble.hidden = !(busySince && performance.now() - busySince > 25000);
+    const troubleOff = !(busySince && performance.now() - busySince > 25000);
+    if ($.trouble.hidden !== troubleOff) $.trouble.hidden = troubleOff;
+  };
+  let lastProg = '';
+  /* The plan's marks and room names laid out only when something they depend on changes (PERFORMANCE PHASE 01: the
+     names' overlap check measured ~10 boxes every frame on a still plan, ~74 layouts a second), and at least every
+     half second in case of a change not listed here. */
+  let marksSig = '';
+  let marksAt = 0;
+  const paintMarksIfChanged = () => {
+    const h = H();
+    const r = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
+    const b = pv && pv.box;
+    const sig = [h && h.mode, h && h.planLevel, pv && [r(pv.mix), r(pv.zoom), r(pv.panX), r(pv.panY), r(pv.rot)], b && [r(b.x), r(b.y), r(b.w), r(b.h)],
+      cardBox && [r(cardBox.x), r(cardBox.y), r(cardBox.w), r(cardBox.h)], focusStop, planCtx && planCtx.reason, planCtx && planCtx.back && planCtx.back.stop,
+      popItem && popItem.stop, innerWidth, innerHeight, document.documentElement.lang, $.foot.className, $.tabs && $.tabs.className].map((v) => JSON.stringify(v ?? null)).join('|');
+    const now = performance.now();
+    if (sig === marksSig && now - marksAt < 500) return;
+    marksSig = sig;
+    marksAt = now;
+    paintMarks();
   };
   requestAnimationFrame(tick);
   window.addEventListener('resize', () => relayout());

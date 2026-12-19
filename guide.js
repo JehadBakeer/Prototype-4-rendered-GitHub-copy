@@ -14,7 +14,7 @@
   let skipPictures = pref('wareef-pictures', 'on') === 'off';
   let speed = Math.min(1.5, Math.max(0.75, Number(pref('wareef-speed', '1')) || 1));
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const frame = window.SiteFrame || (() => new Promise((done) => requestAnimationFrame(done)));
   const H = () => window.SiteGuideHooks;
   const W = () => window.Walkthrough;
   const ar = () => document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl';
@@ -454,7 +454,9 @@
     return link ? [link.end.yaw, link.end.pitch] : null;
   };
   let guideTour = null;
-  fetch('tour.json', { cache: 'no-cache' }).then((r) => r.json()).then((t) => { guideTour = t; }).catch(() => { guideTour = window.TOUR_DATA || null; });
+  /* the walkthrough's own copy (PERFORMANCE PHASE 01: tour.json was fetched twice) */
+  (window.Walkthrough && Walkthrough.ready ? Walkthrough.ready : fetch('tour.json', { cache: 'no-cache' }).then((r) => r.json()))
+    .then((t) => { guideTour = t || window.TOUR_DATA || null; }).catch(() => { guideTour = window.TOUR_DATA || null; });
 
   /* Played on from the part before: the flight or the films that lead there, as a visitor would go. */
   const walkTo = async (token, part, prev) => {

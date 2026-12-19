@@ -22,7 +22,7 @@
   const rad = (d) => (d * Math.PI) / 180;
   const wrap = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
   const ease = (t) => t * t * (3 - 2 * t);
-  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const frame = window.SiteFrame || (() => new Promise((done) => requestAnimationFrame(done)));
 
   let tour = null;
   let room = null;
@@ -41,7 +41,7 @@
     return;
   }
   let u = null;
-  if (gl) {
+  const setupGL = () => {
     const shader = (type, source) => {
       const s = gl.createShader(type);
       gl.shaderSource(s, source);
@@ -76,7 +76,21 @@
     gl.vertexAttribPointer(where, 2, gl.FLOAT, false, 0, 0);
     const uniform = (name) => gl.getUniformLocation(program, name);
     u = { forward: uniform('forward'), right: uniform('right'), up: uniform('up'), lens: uniform('lens'), range: uniform('range') };
-  }
+  };
+  if (gl) setupGL();
+  /* The graphics card's context lost (a driver reset, a phone under memory pressure; PERFORMANCE PHASE 01): kept
+     restorable, and on its return the program is built again and the pictures on the card are made again from the
+     files still in memory, the current stop's first. */
+  let glLost = false;
+  canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); glLost = true; });
+  canvas.addEventListener('webglcontextrestored', () => {
+    glLost = false;
+    setupGL();
+    pictures.clear();
+    pictureNeed.clear();
+    flatTexture.texture = null;
+    if (room) loadPicture(room).then((p) => { shown = p; redraw(); }).catch(() => {});
+  });
   /* What part of the full circle a stop's picture covers: from its left edge, going right. A picture with no range covers the whole 360°, its middle looking along +z. */
   const rangeOf = (key) => tour.rooms[key].range || { left: 180, width: 360 };
   /* A phone (2026-12-14, owner: "the phone version has a broken panoram that lags"): its 360 pictures go to the graphics
@@ -107,17 +121,25 @@
      strip at a time, one strip a frame, so the view on screen never stalls; one needed now goes up whole. The work
      waits while anything moves and runs one piece at a time. ---------- */
   const files = new Map();
+  /* sizes and last use of the files held (PERFORMANCE PHASE 01: the cap and eviction in keepAll below) */
+  const fileSizes = new Map();
+  const fileUsed = new Map();
   const fileOf = (url) => {
+    fileUsed.set(url, performance.now());
     if (!files.has(url)) {
       const promise = fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.blob(); });
-      promise.catch(() => files.delete(url));
+      promise.then((blob) => { if (files.get(url) === promise) fileSizes.set(url, blob.size); }, () => { if (files.get(url) === promise) files.delete(url); });
       files.set(url, promise);
     }
     return files.get(url);
   };
   const fileUrls = new Map();
   const fileUrlOf = async (url) => {
-    if (!fileUrls.has(url)) fileUrls.set(url, URL.createObjectURL(await fileOf(url)));
+    fileUsed.set(url, performance.now());
+    if (!fileUrls.has(url)) {
+      const blob = await fileOf(url);
+      if (!fileUrls.has(url)) fileUrls.set(url, URL.createObjectURL(blob));
+    }
     return fileUrls.get(url);
   };
   const ahead = { jobs: [], running: false };
@@ -144,26 +166,20 @@
     runAhead();
   };
 
-  /* ---------- Keep everything (2026-12-12, owner: "always load as much as you can in the site and try to keep everything in
-     memory so that it doesn't lag ever, if that causes no issues, especially when the 4K version comes"). Once app.js asks
-     (after the opening), every stop's 360 picture and every move film is fetched into memory, then the stops' stills and
-     the room photos (held as pictures, so the page's own <img> finds them in memory), then anything else it is given. One
-     file at a time, only while nothing moves and nothing nearer is waiting (planAhead's jobs go first). It stops at a
-     budget the device can carry (KEEP_BUDGET: 75 MB per GB the browser reports, at most 1.2 GB; about 600 MB on the
-     8 GB laptop), so a 4K set never pushes the laptop into swapping; past it, files load when needed as before. ---------- */
-  /* Phones and tablets (2026-12-13, touch.js): a phone keeps at most 200 MB and a tablet 300 MB, as their browsers close
-     a page that holds much more (iPhones and iPads report no memory size at all). */
-  const KEEP_BUDGET = Math.min(window.SiteTouch && SiteTouch.small ? 200 : window.SiteTouch && SiteTouch.touch ? 300 : 1200, (navigator.deviceMemory || 4) * 75) * 1e6;
-  const keeper = { bytes: 0, files: 0, held: [], started: false, done: false };
-  const counted = new Set();
-  const keepAll = async (extra = []) => {
-    if (keeper.started) return;
-    keeper.started = true;
-    await Walkthrough.ready;
-    const stills = [];
-    /* In the order the visitor meets them (owner 12-18: "it loads when I press next in the guide"): the guided tour's
-       stops first, each with its picture and the films that arrive there from the stops before it, then the rest of the
-       house outward from the start. */
+  /* ---------- Rooms ahead, in guided order, within a cap (PERFORMANCE PHASE 01, owner 12-19 chose "Follow the new
+     brief": "Avoid downloading all room panoramas upfront ... Implement bounded caching and eviction"). This replaces
+     "keep everything" (2026-12-12), which fetched the whole house (~90 MB of pictures and films, 240 files) right after
+     the opening. Now only the stop the visitor is at and the next AHEAD_STOPS stops of the guided tour are fetched (each
+     with its 360 picture, the move films arriving there and its stills), one file at a time, only while nothing moves
+     and nothing nearer is waiting (prepareNext's jobs go first). It runs again at every arrival. Files outside that
+     window and away from the current stop are let go, least recently used first, once the files held pass FILE_BUDGET
+     (their blob addresses revoked); one let go is simply fetched again if it is needed (the browser's cache usually
+     still has it). ---------- */
+  const AHEAD_STOPS = PHONE ? 2 : TOUCH ? 3 : 4;
+  /* (window.SITE_FILE_BUDGET_MB overrides it, for testing the eviction) */
+  const FILE_BUDGET = (window.SITE_FILE_BUDGET_MB || (PHONE ? 60 : TOUCH ? 100 : 160)) * 1e6;
+  const keeper = { gen: 0, running: false, done: false, held: new Map(), window: new Set() };
+  const guidedOrder = () => {
     const order = [];
     const g = window.SiteGuide;
     ((g && g.stops) || []).forEach((key) => tour.rooms[key] && !order.includes(key) && order.push(key));
@@ -174,43 +190,90 @@
       tour.links.forEach((link) => { if (link.from === key && !queue.includes(link.to)) queue.push(link.to); });
     }
     Object.keys(tour.rooms).forEach((key) => !order.includes(key) && order.push(key));
+    return order;
+  };
+  const windowOf = (from) => {
+    const order = guidedOrder();
+    const i = Math.max(0, order.indexOf(from));
+    const stops = order.slice(i, i + AHEAD_STOPS + 1);
     const blobs = [];
-    const seen = new Set();
-    order.forEach((key) => {
+    const stills = [];
+    stops.forEach((key, j) => {
       const stop = tour.rooms[key];
       const real = realOf(key);
-      if (real) blobs.push(real.image);
-      if (stop.image) blobs.push(stop.image);
-      tour.links.forEach((link) => { if (link.to === key && seen.has(link.from)) (link.clips || []).forEach((clip) => clip && clip.file && blobs.push(clip.file)); });
-      seen.add(key);
+      blobs.push(real ? real.image : stop.image);
+      const prev = j ? stops[j - 1] : null;
+      tour.links.forEach((link) => { if (link.to === key && link.from === prev) (link.clips || []).forEach((clip) => clip && clip.file && blobs.push(clip.file)); });
       (stop.pictures || []).forEach((p) => p && p.file && stills.push(p.file));
     });
-    tour.links.forEach((link) => (link.clips || []).forEach((clip) => clip && clip.file && blobs.push(clip.file)));
-    const list = [...new Set(blobs)].map((url) => [url, 'blob']).concat([...new Set([...stills, ...extra])].map((url) => [url, 'held']));
-    for (const [url, kind] of list) {
-      if (keeper.bytes >= KEEP_BUDGET) break;
-      if (counted.has(url)) continue;
-      while (ahead.running || ahead.jobs.length) await frame();
-      await quietFrame();
-      try {
-        let size = 0;
-        if (kind === 'blob') {
-          const blob = await fileOf(url);
-          if (!fileUrls.has(url)) fileUrls.set(url, URL.createObjectURL(blob));
-          size = blob.size;
-        } else {
-          const response = await fetch(url);
-          if (!response.ok) continue;
-          size = (await response.blob()).size;
-          /* Held, not decoded: the file stays in the page's memory and is drawn the moment an <img> asks for it. */
-          if (/\.(jpe?g|png|webp)$/i.test(url)) { const img = new Image(); img.src = url; keeper.held.push(img); }
-        }
-        counted.add(url);
-        keeper.bytes += size;
-        keeper.files += 1;
-      } catch (error) { /* a file that will not load is simply loaded when asked for */ }
+    return { blobs: [...new Set(blobs.filter(Boolean))], stills: [...new Set(stills)] };
+  };
+  /* The files the current stop needs or leads to, never let go. */
+  const protectedFiles = () => {
+    const keep = new Set(keeper.window);
+    videos.forEach((video, file) => keep.add(file));
+    if (room && tour.rooms[room]) {
+      const real = realOf(room);
+      keep.add(real ? real.image : tour.rooms[room].image);
+      tour.links.forEach((link) => {
+        if (link.from !== room && link.to !== room) return;
+        (link.clips || []).forEach((clip) => clip && clip.file && keep.add(clip.file));
+        const other = link.from === room ? link.to : link.from;
+        const r2 = realOf(other);
+        if (tour.rooms[other]) keep.add(r2 ? r2.image : tour.rooms[other].image);
+      });
     }
-    keeper.done = true;
+    return keep;
+  };
+  const heldBytes = () => { let n = 0; fileSizes.forEach((v) => { n += v; }); return n; };
+  const evictFiles = () => {
+    if (heldBytes() <= FILE_BUDGET) return;
+    const keep = protectedFiles();
+    const old = [...fileSizes.keys()].filter((url) => !keep.has(url)).sort((a, b) => (fileUsed.get(a) || 0) - (fileUsed.get(b) || 0));
+    for (const url of old) {
+      if (heldBytes() <= FILE_BUDGET) break;
+      files.delete(url);
+      fileSizes.delete(url);
+      fileUsed.delete(url);
+      const u = fileUrls.get(url);
+      if (u) { URL.revokeObjectURL(u); fileUrls.delete(url); }
+    }
+  };
+  const keepAll = async () => {
+    const gen = ++keeper.gen;
+    keeper.running = true;
+    keeper.done = false;
+    try {
+      await Walkthrough.ready;
+      const g = window.SiteGuide;
+      const from = room || ((g && g.stops && g.stops.find((k) => tour.rooms[k])) || tour.start);
+      const { blobs, stills } = windowOf(from);
+      keeper.window = new Set(blobs);
+      /* stills outside the window are let go (the browser's cache still has them) */
+      [...keeper.held.keys()].forEach((url) => { if (!stills.includes(url)) keeper.held.delete(url); });
+      for (const url of blobs) {
+        if (gen !== keeper.gen) return;
+        if (files.has(url)) { fileUsed.set(url, performance.now()); continue; }
+        while (ahead.running || ahead.jobs.length) await frame();
+        await quietFrame();
+        if (gen !== keeper.gen) return;
+        try { await fileUrlOf(url); } catch (error) { /* a file that will not load is simply loaded when asked for */ }
+      }
+      for (const url of stills) {
+        if (gen !== keeper.gen) return;
+        if (keeper.held.has(url)) continue;
+        await quietFrame();
+        /* Held, not decoded: drawn the moment an <img> asks for it. */
+        const img = new Image();
+        img.src = url;
+        keeper.held.set(url, img);
+        await new Promise((done) => { img.onload = img.onerror = done; });
+      }
+      evictFiles();
+      if (gen === keeper.gen) keeper.done = true;
+    } finally {
+      if (gen === keeper.gen) keeper.running = false;
+    }
   };
 
   /* Pictures, loaded once and kept (a few at a time). Any size works: it is fitted to what the device can show. */
@@ -436,7 +499,7 @@
 
   const draw = () => {
     drawQueued = false;
-    if (!shown) return;
+    if (!shown || glLost) return;
     if (!gl) {
       drawFlat();
       placeButtons();
@@ -876,6 +939,8 @@
     restPitch = view.pitch;
     stage.classList.toggle('fixed', limits().fixed);
     draw();
+    /* the rooms-ahead window moves with the visitor (PERFORMANCE PHASE 01) */
+    if (keeper.gen) keepAll();
   };
 
   /* The video made from the start angle nearest a view's yaw. */
@@ -1191,7 +1256,9 @@
     set hold(value) { held = !!value; },
     /* For app.js (2026-12-12): keep every file of the walkthrough in memory, then `extra`, within KEEP_BUDGET. */
     keepAll,
-    get kept() { return { mb: Math.round(keeper.bytes / 1e6), files: keeper.files, budgetMb: Math.round(KEEP_BUDGET / 1e6), done: keeper.done }; },
+    get kept() { return { mb: Math.round(heldBytes() / 1e6), files: fileSizes.size, budgetMb: Math.round(FILE_BUDGET / 1e6), done: keeper.done, window: [...keeper.window] }; },
+    /* true while rooms near the visitor are loading (app.js holds the orbit films' download back meanwhile) */
+    get prefetching() { return ahead.running || ahead.jobs.length > 0 || keeper.running; },
     get room() { return room; },
     get motion() { return motion; },
     get stops() { return tour ? tour.rooms : {}; },

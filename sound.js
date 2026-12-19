@@ -70,9 +70,16 @@
   const load = () => {
     if (loading) return loading;
     if (!context()) return (loading = Promise.resolve());
-    loading = Promise.all(FILES.map((name) => fetch(`sounds/${SRC[name] || `${name}.ogg`}`)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(name))))
-      .then((data) => new Promise((done, fail) => ctx.decodeAudioData(data, done, fail)))
+    /* each file fetched and decoded once, shared by the sounds that use it (PERFORMANCE PHASE 01: move-whoosh.mp3 was
+       downloaded and decoded six times, once per name) */
+    const decoded = new Map();
+    const decode = (file) => {
+      if (!decoded.has(file)) decoded.set(file, fetch(`sounds/${file}`)
+        .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(file))))
+        .then((data) => new Promise((done, fail) => ctx.decodeAudioData(data, done, fail))));
+      return decoded.get(file);
+    };
+    loading = Promise.all(FILES.map((name) => decode(SRC[name] || `${name}.ogg`)
       .then((buffer) => { buffers[name] = buffer; })
       .catch(() => {})));
     return loading;

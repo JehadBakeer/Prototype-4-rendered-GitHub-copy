@@ -234,6 +234,11 @@
   const still = document.getElementById('tour-still');
   const view = document.getElementById('tour-view');
   let last = '';
+  /* the view's shape, kept by a ResizeObserver (PERFORMANCE PHASE 01: reading it every frame forced a layout) */
+  let viewAspect = 16 / 9;
+  const readAspect = () => { viewAspect = view.clientWidth / Math.max(1, view.clientHeight) || 16 / 9; };
+  readAspect();
+  if (window.ResizeObserver) new ResizeObserver(readAspect).observe(view); else window.addEventListener('resize', readAspect);
   (function frame() {
     requestAnimationFrame(frame);
     const room = walk.room;
@@ -259,7 +264,7 @@
     } else if (!walk.busy) buildTargets(room, stopLevel(room));
     x = Math.min(MAP.east - 0.4, Math.max(MAP.west + 0.4, x));
     z = Math.min(MAP.south - 0.4, Math.max(MAP.north + 0.4, z));
-    const aspect = view.clientWidth / Math.max(1, view.clientHeight) || 16 / 9;
+    const aspect = viewAspect;
     const half = Math.atan(Math.tan(rad(walk.view.fov || 62) / 2) * aspect);
     const signature = [x, z, yaw, half].map((v) => v.toFixed(3)).join();
     if (signature === last) return;

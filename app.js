@@ -30,7 +30,7 @@
   const DOUBLE_CLICK = 450; // tour.js
   const ORBIT_HURRY = 0.6; // tour.js: the Orbit button's pace
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  const frame = () => new Promise((done) => requestAnimationFrame(done));
+  const frame = window.SiteFrame || (() => new Promise((done) => requestAnimationFrame(done)));
   const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
   const smoother = (t) => t * t * t * (t * (t * 6 - 15) + 10);
   /* The new interface (2026-12-17, owner's UI boards PDF: "remove and forget all the ui currently built"): ui.js draws
@@ -72,6 +72,8 @@
     $('unit').hidden = next !== 'floor';
     markersBox.hidden = next !== 'floor';
     if (next !== 'building') setHover(null);
+    /* only the scene on screen works (PERFORMANCE PHASE 01): the orbit is suspended while a plan, a stop or a flight is up */
+    if (next === 'building') orbitRenderer.resume(); else if (next === 'floor' || next === 'show') orbitRenderer.suspend();
     syncOrbitButton();
   };
   /* The Whole house view button hides at the orbit itself (tour.js goToOrbit). */
@@ -332,6 +334,38 @@
     scrubSeek.want = want;
     seekScrub();
   };
+  /* ---------- The orbit renderer (PERFORMANCE PHASE 01; docs/ORBIT-RENDERER.md). Everything below this object (the
+     hand, the easing, the coast, the floors, the guided 360) speaks to the house's picture only through it, in turn
+     progress 0..1 (0 = the street side, frame 0 of the film; increasing = the film's own direction). A future renderer
+     (the Gaussian splat, phase 02) replaces this object; the video specifics (two films, frame callbacks, seeks) stay
+     inside it. Flights and the rest view still hold the film on exact frames (holdAt), video-only by nature. ---------- */
+  let orbitSuspended = false;
+  const orbitRenderer = {
+    kind: 'video',
+    /* resolves once the renderer can show any angle (the interaction film is in) */
+    initialize: () => window.SiteOrbitReady || Promise.resolve(false),
+    activate() { orbitSuspended = false; placeVideo(); },
+    /* show the angle at progress p (0..1, wraps); coalesced: one seek at a time, always to the latest angle asked for */
+    setProgress(p) { if (orbit) scrubTo(p * turnFrames()); },
+    /* the angle on screen now, from the frame actually presented */
+    get progress() { return orbit ? shownTime / duration() : 0; },
+    /* the slow turn: rate in turns per second (0 = still) */
+    play(turnsPerSecond) { if (!orbit || orbitSuspended) { pauseFilms(); return; } drive(turnsPerSecond * duration()); },
+    resize() { placeVideo(); },
+    suspend() { orbitSuspended = true; pauseFilms(); },
+    resume() { orbitSuspended = false; },
+    dispose() {
+      pauseFilms();
+      [video, dragVideo].forEach((film) => {
+        const src = film.getAttribute('src');
+        film.removeAttribute('src');
+        film.load();
+        if (src && src.startsWith('blob:')) URL.revokeObjectURL(src);
+      });
+      orbitLive = false;
+    },
+  };
+  window.SiteOrbitRenderer = orbitRenderer;
   /* The frame count of a full turn, and how many frames a pixel of drag anywhere is: as the live site's OrbitControls,
      one stage height of drag is one whole turn (owner, 2026-12-05: "do one to four now", item 1; 0.46 deg a pixel at
      790 px). The scrub bar keeps its own: its width is the whole turn. */
@@ -514,6 +548,12 @@
     orbitTour.last = left;
     orbitTour.progress = clamp(1 - left / total, 0, 1);
   };
+  /* A page out of sight (another tab, the window minimised; PERFORMANCE PHASE 01): the screen-frame loop stops by
+     itself, but a film the browser plays kept decoding; the slow turn is paused and eases in again on return. */
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden || !orbit) return;
+    if (mode === 'building' && !busy && !gliding) { pauseFilms(); speed = 0; resumeAt = performance.now() + RESUME_MS; }
+  });
   /* Read-only state for measuring. */
   window.orbitState = () => ({ shownTime, pending, speed, active: 'forward', rate: active.playbackRate, paused: active.paused && autoAt === null, switching: !!switching });
   const loop = (now) => {
@@ -531,7 +571,7 @@
         }
       } else {
         pauseFilms();
-        scrubTo((gliding.from + gliding.by * smoother(t)) * orbit.fps);
+        orbitRenderer.setProgress(((gliding.from + gliding.by * smoother(t)) * orbit.fps) / turnFrames());
       }
     } else if (mode === 'building' && orbit && !busy) {
       const held = (drag && drag.moved) || scrubbing;
@@ -556,20 +596,20 @@
           turn.on = false;
           resumeAt = now + RESUME_MS;
         }
-        if (turn.on) scrubTo(turn.cur);
+        if (turn.on) orbitRenderer.setProgress(turn.cur / turnFrames());
         /* Stopped: the sharp film put on the frame the turn ended on, and the drag copy taken off once it is up. */
         else holdAt(Math.round(turn.cur) / orbit.fps);
         speed = 0;
         autoAt = null;
-        drive(0);
+        orbitRenderer.play(0);
       } else if (held) {
         speed = 0;
         autoAt = null;
-        drive(0);
+        orbitRenderer.play(0);
       } else if (orbitTour.on && !orbitTour.paused) {
         speed = 0;
         autoAt = null;
-        if (!scrubSeek.busy) { scrubLast = null; drive(orbitTour.rate); }
+        if (!scrubSeek.busy) { scrubLast = null; orbitRenderer.play(orbitTour.rate / duration()); }
         orbitTourStep();
       } else {
         /* The film by itself: still for 1.5 s after a drag, then picking up to full speed over 2 s. Stepped frame by frame
@@ -586,7 +626,7 @@
         speed = !AUTO_TURN || now < resumeAt || !document.hasFocus() || (REST && (!orbitLive || !openingOver)) ? 0 : Math.min(1, speed + dt / EASE_SECONDS);
         if (speed > 0 && restOnFlight) leaveRestStill();
         autoAt = null;
-        if (speed > 0 && !scrubSeek.busy) { scrubLast = null; drive(speed); } else if (speed <= 0) drive(0);
+        if (speed > 0 && !scrubSeek.busy) { scrubLast = null; orbitRenderer.play(speed / duration()); } else if (speed <= 0) orbitRenderer.play(0);
       }
     }
     loopTick += 1;
@@ -2112,8 +2152,10 @@
   const keepRest = () => {
     if (restKept || fromFile || !flights) return;
     restKept = true;
-    keepFilms([...Object.values(flights.levels || {}).flat().flatMap((item) => [item.in, item.out, item.outFast]), ...(flights.switches || []).map((s) => s.file)])
-      .then(() => (window.Walkthrough && Walkthrough.keepAll ? Walkthrough.keepAll(Object.values(photos || {}).flat()) : null))
+    /* The floor switches are not fetched here as well (PERFORMANCE PHASE 01: they were downloaded twice); their own
+       players (readySwitches) load them once. */
+    keepFilms([...Object.values(flights.levels || {}).flat().flatMap((item) => [item.in, item.out, item.outFast])])
+      .then(() => (window.Walkthrough && Walkthrough.keepAll ? Walkthrough.keepAll() : null))
       .catch(() => {})
       .then(() => wantOrbit());
     readySwitches();
@@ -2281,7 +2323,7 @@
   });
   const onResize = () => {
     sizeView();
-    placeVideo();
+    orbitRenderer.resize();
     if (mode === 'building') { drawGlow(); placeTip(); } else { drawPlan(); if (mode === 'floor' && liveOk && !NEW_UI) { live.showPlan(planFloor.level, planPlace()); mistWanted = true; } else if (NEW_UI) showMist(); }
     if (opening.held || opening.rising || restOnFlight) placeOpening();
   };
@@ -2289,6 +2331,8 @@
   /* Phones (2026-12-15, owner's iPhone screenshots: the orbit film filled only the bottom-left of the screen while the
      floor names sat in the right place): a phone browser can change the page's size (its bars sliding, a turn) with no
      resize event, so the stage's size is checked every frame and everything placed again when it changes. */
+  /* PERFORMANCE PHASE 01: watched by a ResizeObserver (and the phone's visual viewport) instead of reading the stage's
+     box every frame, which forced a layout each frame whenever something had changed on the page. */
   let placedFor = '';
   const keepPlaced = () => {
     const box = stageBox();
@@ -2298,9 +2342,14 @@
       placedFor = size;
       if (!first) onResize();
     }
-    requestAnimationFrame(keepPlaced);
   };
-  requestAnimationFrame(keepPlaced);
+  let placeQueued = false;
+  const queuePlaced = () => { if (placeQueued) return; placeQueued = true; requestAnimationFrame(() => { placeQueued = false; keepPlaced(); }); };
+  if (window.ResizeObserver) new ResizeObserver(queuePlaced).observe(stage);
+  else window.addEventListener('resize', queuePlaced);
+  if (window.visualViewport) visualViewport.addEventListener('resize', queuePlaced);
+  window.addEventListener('orientationchange', queuePlaced);
+  queuePlaced();
 
   /* The live site's ring cursor: it grows over a floor, a room or a button. */
   if (!NEW_UI && matchMedia('(hover: hover) and (pointer: fine)').matches) {
@@ -2461,15 +2510,14 @@
       /* Loading (2026-12-17, owner: "takes way too long to load"): the first screen waited for both whole orbit films
          (162 MB on a computer). Now only the opening film (8 MB; 1.5 MB on a phone) is waited for; the orbit films keep
          loading behind the descent and the front of the house, and the 360° tour waits for them (window.SiteOrbitReady). */
-      const parts = { forward: [0, 0], drag: [0, 0], model: [0, 0] };
+      /* PERFORMANCE PHASE 01 (owner 12-19, "Follow the new brief": Start waits only for what the first view needs): the
+         start screen's bar is the opening film (first third) then the 3D model the floor lights need; the orbit films
+         load after Start, behind the visit (SiteOrbitProgress, shown on the rest view's hint while a drag waits for them). */
+      const parts = { forward: [0, 0], model: [0, 0] };
       const tell = (key) => (got, total) => {
         parts[key] = [got, total];
-        const all = Object.values(parts);
-        const total2 = all.reduce((s, [, t]) => s + t, 0);
-        if (total2) { window.SiteOrbitProgress = Math.min(1, all.reduce((s, [g]) => s + g, 0) / total2); window.dispatchEvent(new CustomEvent('site-orbit-load', { detail: window.SiteOrbitProgress })); }
-        /* REST: the start screen waits for the orbit too (owner 12-18: "make sure I wait until it's done loading at the
-           start of the site"): its bar is the opening (first third) then the orbit film and the model. */
-        if (REST && total2) { window.SiteLoadProgress = Math.min(0.99, 0.3 + 0.7 * window.SiteOrbitProgress); window.dispatchEvent(new CustomEvent('site-load', { detail: window.SiteLoadProgress })); }
+        if (key === 'forward' && total) { window.SiteOrbitProgress = Math.min(1, got / total); window.dispatchEvent(new CustomEvent('site-orbit-load', { detail: window.SiteOrbitProgress })); }
+        if (REST && key === 'model' && total) { window.SiteLoadProgress = Math.min(0.99, 0.3 + 0.7 * Math.min(1, got / total)); window.dispatchEvent(new CustomEvent('site-load', { detail: window.SiteLoadProgress })); }
       };
       const tellOpening = (got, total) => {
         if (!total) return;
@@ -2489,12 +2537,16 @@
       }
       let startFilms;
       const filmsGo = new Promise((go) => { startFilms = go; });
-      /* As the old site (owner 12-18: "handle them exactly like the old site did"): Start waits for both orbit films (a
-         phone: its one light copy) and the 3D model, downloading together; the floors and the guided tour's rooms after. */
-      const films = filmsGo.then(() => Promise.all([
-        fetchWhole(orbit.video, tell('forward')).catch(() => (orbit.video === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward')).catch(() => 'orbit-drag.mp4') : orbit.video)),
-        dragSrc ? fetchWhole(dragSrc, tell('drag')).catch(() => null) : null,
-      ]));
+      /* PERFORMANCE PHASE 01: the orbit is no longer downloaded whole before Start (it was 162 MB on a computer, ~75 s at
+         20 Mbps). The interaction copy (orbit-drag.mp4, 47 MB; a phone's orbit-phone.mp4, 7 MB) comes first, one piece
+         at a time, reading held while a room, a floor film or the rooms ahead are loading (orbitCalm); the house turns on
+         it alone. The sharp film (orbit.mp4, 115 MB) follows the same way later and is swapped in where it cannot be seen
+         (sharpenLater). Never both films at once. */
+      const sharpSrc = dragSrc ? orbit.video : null;
+      const firstSrc = dragSrc || orbit.video;
+      const orbitCalm = () => busy || !!(window.Walkthrough && Walkthrough.prefetching);
+      const films = filmsGo.then(() => fetchWhole(firstSrc, tell('forward'), orbitCalm)
+        .catch(() => (firstSrc === 'orbit-phone.mp4' ? fetchWhole('orbit-drag.mp4', tell('forward'), orbitCalm).catch(() => 'orbit-drag.mp4') : firstSrc)));
       /* The opening film first, alone on the connection (owner 12-17: "there should be no change to how fast the site
          loads"): the orbit films and the 3D model only start once it is in. */
       const openingFile = flights && flights.opening && flights.opening.file;
@@ -2555,17 +2607,39 @@
       window.SiteReady = true;
       window.dispatchEvent(new CustomEvent('site-ready'));
       plans.floors.forEach(planImage);
-      /* REST: the orbit films only start downloading once the house is on screen and its floors are ready. */
-      /* Every floor's films (a few MB) kept first, so a floor never waits behind the orbit films. */
-      if (REST) {
-        startFilms();
-      }
+      /* REST: the orbit film starts downloading once the rooms ahead are in (keepRest -> wantOrbit) or at the first drag
+         on the house, whichever comes first. */
+      if (REST) orbitWanted.then(startFilms);
+      /* The sharp orbit film (PERFORMANCE PHASE 01): fetched after the interaction copy, once nothing nearer is loading,
+         then swapped in under cover: while the visitor is inside (the orbit is behind a plan or a room), or while the
+         house stands perfectly still. From then on it is the film the house rests and turns slowly on, and the copy goes
+         back to being the drag layer (the 12-13 drag copy, unchanged). */
+      const sharpenLater = async (src, dragUrl) => {
+        await window.SiteOrbitReady.catch(() => {});
+        while (orbitCalm() || !(window.Walkthrough && Walkthrough.kept && Walkthrough.kept.done)) await wait(1000);
+        const url = await fetchWhole(src, () => {}, orbitCalm).catch(() => null);
+        if (!url) return;
+        const hidden = () => mode !== 'building' && !gliding;
+        const still = () => mode === 'building' && !busy && !gliding && !turn.on && !drag && !scrubbing && !orbitTour.on && speed === 0 && video.paused;
+        while (!(hidden() || still() || document.hidden)) await wait(400);
+        const at = shownTime;
+        switching = { sharpen: true };
+        dragVideo.src = dragUrl;
+        video.pause();
+        video.src = url;
+        await Promise.all([filmReady(video), filmReady(dragVideo)]);
+        dragReady = dragVideo.readyState >= 2;
+        if (dragReady) dragVideo.requestVideoFrameCallback(onFrame(dragVideo));
+        switching = null;
+        await holdAt(at);
+        window.SiteOrbitSharp = true;
+      };
       window.SiteOrbitReady = (async () => {
-        const [forwardUrl, dragUrl] = await films;
-        video.src = forwardUrl;
-        if (dragUrl) dragVideo.src = dragUrl;
-        await Promise.all([filmReady(video), dragUrl ? filmReady(dragVideo) : null]);
-        dragReady = !!dragUrl && dragVideo.readyState >= 2;
+        const firstUrl = await films;
+        video.src = firstUrl;
+        await filmReady(video);
+        dragReady = false;
+        if (sharpSrc) sharpenLater(sharpSrc, firstUrl);
         await window.SiteLiveReady;
         scrubRange.max = String(Math.round(duration() * orbit.fps) - 1);
         await holdAt(flights && flights.opening ? flights.opening.endTime : 0);
@@ -2573,7 +2647,6 @@
         speed = 0;
         resumeAt = 0;
         video.requestVideoFrameCallback(onFrame(video));
-        if (dragReady) dragVideo.requestVideoFrameCallback(onFrame(dragVideo));
         if (REST) {
           /* Up only when the rest view shows the opening's or a way-out film's last frame (the swap is at a drag). */
           shownTime = flights && flights.opening ? flights.opening.endTime : shownTime;
