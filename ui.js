@@ -45,7 +45,8 @@
   const seenHint = (key) => { hintsSeen[key] = true; store.set('wareef-hints-seen', hintsSeen); };
   let planAutoNow = !hintsSeen.planAuto; /* shown through the first guided plan only */
   /* "Press play to continue the tour" by the play button: the first pause only, ever (owner 12-18). */
-  const pausedTip = (opts) => { if (hintsSeen.paused) return; seenHint('paused'); caption(t('pausedCaption'), opts); };
+  /* No hint tooltips (owner 12-19: "remove the one tooltip, there's no need"); the guide's facts stay. */
+  const pausedTip = () => {};
 
   /* ---------- Words (the boards' own, in Arabic; English beside them) ---------- */
   const TEXT = {
@@ -807,7 +808,7 @@
     if (g) g.welcome();
     if (!hintedPause) {
       hintedPause = true;
-      setTimeout(() => { if (screen === 'orbit' && !orbitPaused()) caption(t('hintPause'), { ms: 4200, kind: 'hint', target: $.midOrbit }); }, 700);
+      setTimeout(() => { if (screen === 'orbit' && !orbitPaused()) void 0; }, 700);
     }
     if (reduce) { await runStills(); return; }
     await h.opening.rise();
@@ -1888,7 +1889,7 @@
     if (g && index === g.firstOfFloor(0, { skipPlan: true })) {
       nextHinted = true;
       seenHint('next');
-      caption(t('nextHint'), { kind: 'hint', ms: 4200, target: $.nextBtn });
+      void 0; /* next hint removed (owner 12-19) */
     }
   };
   const toggleRoom = () => {
