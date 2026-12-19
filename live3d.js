@@ -8,8 +8,8 @@
             its gold outline fitted to its walls (fitFloorOutline), over the orbit film, the camera placed for the film's
             frame on screen (the live orbit: walk.js ORBIT, its circle and its centring slide); the floor under the pointer
             found by a raycast at the live site's hit boxes (tour.js allHits).
-     Plan   a room's gold mist (tour.js roomShape, roomSwirl: 9 sheets of drifting noise from the floor to 1.5 m, the
-            furniture rising out of it) over the plan picture, through the plan's camera (tour.js poseFor).
+     Plan   the selected room's fog (2026-12-19): pre-rendered looping films, one per room (fog/, tools/fog), drawn over
+            the plan picture's corner for that room; see "The plan's room fog" below.
    The stops' lit doorways are the live site's too: their corners in the model, projected through the stop's camera
    (walkthrough.js). */
 (() => {
@@ -722,103 +722,8 @@
     soft.forEach((v, k) => { mask[k * 4] = Math.round(v * 255); mask[k * 4 + 3] = 255; });
     return { mask, cols: W, rows: H, rect: [rx0 - M * sx, rz0 - M * sz, rx1 + M * sx, rz1 + M * sz] };
   }
-  const shapeGeometry = (shape) => {
-    const [x0, z0, x1, z1] = shape.rect;
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute([x0, 0, z0, x0, 0, z1, x1, 0, z0, x1, 0, z0, x0, 0, z1, x1, 0, z1], 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1], 2));
-    return geometry;
-  };
-  const shapeTexture = (shape) => {
-    const texture = new THREE.DataTexture(shape.mask, shape.cols, shape.rows, THREE.RGBAFormat);
-    texture.magFilter = THREE.LinearFilter;
-    texture.minFilter = THREE.LinearFilter;
-    texture.needsUpdate = true;
-    return texture;
-  };
-  const ROOM_SWIRL = { time: { value: 0 } };
-  const ROOM_MIST = { layers: 9, height: 1.5 };
-  const roomSwirl = (shared, h) => new THREE.ShaderMaterial({
-    uniforms: { ...shared, h: { value: h } },
-    vertexShader: 'varying vec2 spot; varying vec2 vUv; void main() { spot = position.xz; vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `
-      uniform float time; uniform float opacity; uniform float fill; uniform float reach; uniform float h; uniform float layers; uniform vec2 centre; uniform sampler2D shape; varying vec2 spot; varying vec2 vUv;
-      float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float noise(vec3 x) {
-        vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(hash(i), hash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 0.0)), hash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
-                   mix(mix(hash(i + vec3(0.0, 0.0, 1.0)), hash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(hash(i + vec3(0.0, 1.0, 1.0)), hash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
-      }
-      float fbm(vec3 p) {
-        float v = 0.0; float a = 0.5;
-        for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; }
-        return v;
-      }
-      void main() {
-        float inside = smoothstep(0.08, 0.8, texture2D(shape, vUv).r);
-        if (inside <= 0.0) discard;
-        float t = time;
-        vec3 p = vec3(spot * 0.42, h * 0.8) + vec3(t * 0.03, t * 0.05, -t * 0.02);
-        vec3 warp = vec3(fbm(p + vec3(0.0, 0.0, t * 0.04)), fbm(p + vec3(5.2, 1.3, 2.1) - t * 0.03), 0.0);
-        float d = fbm(p + 1.8 * warp);
-        float billow = smoothstep(0.3, 0.75, d);
-        float fall = 1.0 - smoothstep(0.0, 0.45 + 0.55 * billow, h);
-        float density = (0.25 + 0.75 * billow) * fall;
-        float wisp = (fbm(vec3(spot * 1.4, h + t * 0.2)) - 0.5) * 0.5;
-        float edge = fill * 1.35;
-        float spread = 1.0 - smoothstep(edge - 0.3, edge, length(spot - centre) / reach + wisp);
-        vec3 deep = vec3(0.11, 0.1, 0.035);
-        vec3 bright = vec3(1.0, 0.84, 0.32);
-        vec3 colour = mix(deep, bright, clamp(0.3 + h * 0.45 + billow * 0.35, 0.0, 1.0));
-        gl_FragColor = vec4(colour, min(1.0, opacity * density * inside * spread * (6.5 / layers)));
-        #include <encodings_fragment>
-      }`,
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  });
-  const makeRoomMist = (floor, room) => {
-    const [x0, z0, x1, z1] = room.rect;
-    const bounds = floor.level === 0 ? { west: PLAN_PLOT.x0, east: PLAN_PLOT.x1, north: PLAN_PLOT.z0, south: PLAN_PLOT.z1 } : FOOT;
-    if (x0 < bounds.west - 0.5 || x1 > bounds.east + 0.5 || z0 < bounds.north - 0.5 || z1 > bounds.south + 0.5) return null;
-    const shape = roomShape(floor, room);
-    const geometry = shapeGeometry(shape);
-    const shared = {
-      time: ROOM_SWIRL.time,
-      opacity: { value: 0 },
-      fill: { value: 1 },
-      reach: { value: Math.hypot(x1 - x0, z1 - z0) / 2 },
-      centre: { value: new THREE.Vector2((x0 + x1) / 2, (z0 + z1) / 2) },
-      shape: { value: shapeTexture(shape) },
-      layers: { value: ROOM_MIST.layers },
-    };
-    const mist = new THREE.Group();
-    for (let k = 0; k < ROOM_MIST.layers; k += 1) {
-      const h = (k + 0.5) / ROOM_MIST.layers;
-      const sheet = new THREE.Mesh(geometry, roomSwirl(shared, h));
-      sheet.position.y = 0.04 + h * ROOM_MIST.height;
-      sheet.renderOrder = 2;
-      mist.add(sheet);
-    }
-    mist.position.y = floorTop(floor.level);
-    mist.userData = { uniforms: shared, want: 0 };
-    return mist;
-  };
-  /* Each floor's rooms' mist, made once (a few hundred milliseconds a floor: thousands of rays), ahead of time when the
-     page is idle (load's prepare) or at the latest when the plan opens. */
-  const roomsOf = (level) => {
-    const floor = floors[level];
-    if (!floor.rooms) {
-      floor.rooms = new Map();
-      planSpaces(level).forEach((room) => {
-        if (!room.rect) return;
-        const mist = makeRoomMist(floor, room);
-        if (mist) floor.rooms.set(room.name, mist);
-      });
-    }
-    return floor.rooms;
-  };
+  /* Each room's shape (for the fog bake, tools/fog: the rooms' masks the fog films were rendered in). */
+  const roomShapes = (level) => planSpaces(level).filter((room) => room.rect).map((room) => ({ name: room.name, rect: room.rect, eye: room.eye || null, shape: roomShape(floors[level], room) }));
   /* Each floor's glow drawn once to the screen's own canvas (a render target would build other GPU programs: no tone
      mapping) and wiped at once, under the loading screen: the first draw builds those programs and sends the model to the
      GPU, up to two seconds on this laptop. Done here, the first floor pointed at lights at once. */
@@ -836,7 +741,7 @@
   /* All of it done back to back while the loading screen is still up (each job is one long piece of work: done later, while
      the film turns, it would stop the page for up to a second). Resolves when done; prepare.times holds each job's ms. */
   const prepare = (onStep) => new Promise((resolve) => {
-    const jobs = [0, 1, 2].flatMap((level) => [() => fitFloorOutline(floors[level]), () => glowSceneOf(level), warm(level), () => roomsOf(level), warmPlan(level)]);
+    const jobs = [0, 1, 2].flatMap((level) => [() => fitFloorOutline(floors[level]), () => glowSceneOf(level), warm(level)]);
     const total = jobs.length;
     prepare.times = [];
     const work = () => {
@@ -913,79 +818,237 @@
     planShift[level] = [(-dx / n) * FILM.width, (-dy / n) * FILM.height];
     return { dx: (dx / n) * FILM.width, dy: (dy / n) * FILM.height, points: n };
   };
-  /* The plan's scene: this floor's walls, fittings and slab below 2.3 m (the live plan lifts what is above away), its
-     planting, and on the ground floor the plot, all into depth; then the lit rooms' mist. */
-  const planClip = [new THREE.Plane(new THREE.Vector3(0, -1, 0), 0)];
+  /* ---------- The plan's room fog (2026-12-19, owner: "replace the room mist with photorealistic, ground-hugging
+     volumetric fog ... chilled theatrical fog", in the brand's steel blue #5E8FA6, ui.css) ----------
+     The plan's camera never moves (posePlan: one fixed view per floor; zoom and the upright turn on tall screens only
+     move the picture), so the fog is rendered offline, not live (tools/fog: a ray-marched volume over the model's own
+     depth, 3D noise, height falloff, light from the plan picture's sun with self-shadowing, the room's own mask; the
+     furniture rises out of it). Each room is one short looping film, fog/<level>-<room>.mp4 (phones fog/phone/): the
+     fog's coverage on top, its light at half size below. Here only the selected room's film plays, drawn as one small
+     quad over its corner of the plan; its colour comes from the coverage and the light (dense = steel blue, thin =
+     lighter and see-through, lit tops lighter, creases darker), laid over the plan normally (no glow, no added light).
+     One room at a time: a newly selected room rolls in while the last one thins away; once nothing is selected the
+     film pauses and nothing is drawn. */
+  const FOG = { dir: 'fog/', meta: null, metaWanted: null, keep: 3, inSeconds: 1.4, outSeconds: 0.7, swapSeconds: 0.35 };
+  const fogMeta = () => {
+    if (!FOG.metaWanted) FOG.metaWanted = fetch(`${FOG.dir}fog.json`).then((r) => (r.ok ? r.json() : null)).then((m) => { FOG.meta = m; return m; }).catch(() => null);
+    return FOG.metaWanted;
+  };
+  const fogCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const fogScene = new THREE.Scene();
+  const fogQuad = new THREE.PlaneGeometry(1, 1);
+  const fogMaterial = (texture, room) => new THREE.ShaderMaterial({
+    uniforms: {
+      film: { value: texture },
+      /* the film's layout: coverage plane height and the light plane's top, as parts of the frame */
+      plane: { value: new THREE.Vector4(room.size[1] / room.frame[1], (room.size[1] + room.pad) / room.frame[1], (room.size[1] / 2) / room.frame[1], (room.size[0] / 2) / room.frame[0]) },
+      centre: { value: new THREE.Vector2(0.5, 0.5) },
+      aspect: { value: (room.size[0] / room.size[1]) },
+      grow: { value: 0 },
+      fade: { value: 0 },
+      sRange: { value: new THREE.Vector2(1, 3) },
+    },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4((modelMatrix * vec4(position, 1.0)).xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D film; uniform vec4 plane; uniform vec2 centre; uniform float aspect; uniform float grow; uniform float fade; uniform vec2 sRange;
+      varying vec2 vUv;
+      const vec3 STEEL = vec3(0.3686, 0.5608, 0.6510); /* #5E8FA6 */
+      void main() {
+        float down = 1.0 - vUv.y;
+        float a = texture2D(film, vec2(vUv.x, 1.0 - down * plane.x)).g;
+        if (a < 0.004) discard;
+        float s = texture2D(film, vec2(vUv.x * plane.w, 1.0 - plane.y - clamp(down, 0.01, 0.99) * plane.z)).g;
+        /* rolling in from the room's middle, the front following the fog's own billows */
+        float r = length((vUv - centre) * vec2(aspect, 1.0)) / max(aspect, 1.0);
+        float front = grow * 1.5 - 0.2;
+        float reach = 1.0 - smoothstep(front - 0.22, front, r + (0.5 - a) * 0.35);
+        /* thinning away: the thin parts go first */
+        float stay = fade * smoothstep(1.0 - fade, 1.35 - fade, a + 0.3);
+        float cover = a * reach * stay * mix(0.35, 1.0, grow);
+        if (cover < 0.004) discard;
+        vec3 light = STEEL + (1.0 - STEEL) * 0.62;
+        vec3 tone = mix(light, STEEL, smoothstep(0.10, 0.72, a));
+        float lit = clamp((sRange.x + s * (sRange.y - sRange.x)) / 2.3, 0.55, 1.3);
+        vec3 colour = clamp(tone * lit, 0.0, 1.0);
+        float alpha = cover * 0.9;
+        gl_FragColor = vec4(colour * alpha, alpha);
+      }`,
+    transparent: true,
+    premultipliedAlpha: true,
+    depthTest: false,
+    depthWrite: false,
+  });
+  const fogFilms = new Map(); /* name -> { video, texture, mesh, room } (the last few, paused) */
+  const fogActive = []; /* at most two: the selected room, and the one thinning away */
+  let fogLevel = null;
+  let fogButtons = {};
+  const fogFilmOf = (level, name) => {
+    const key = `${level}:${name}`;
+    if (fogFilms.has(key)) { const film = fogFilms.get(key); fogFilms.delete(key); fogFilms.set(key, film); return film; }
+    const meta = FOG.meta && FOG.meta.floors[level] && FOG.meta.floors[level][name];
+    if (!meta) return null;
+    const video = document.createElement('video');
+    Object.assign(video, { muted: true, loop: true, playsInline: true, preload: 'auto' });
+    video.setAttribute('muted', '');
+    video.setAttribute('playsinline', '');
+    video.setAttribute('aria-hidden', 'true');
+    Object.assign(video.style, { position: 'fixed', left: '0', top: '0', width: '1px', height: '1px', opacity: '0', pointerEvents: 'none' });
+    const small = window.SiteTouch && SiteTouch.small;
+    video.src = `${FOG.dir}${small ? 'phone/' : ''}${meta.file}`;
+    document.body.append(video);
+    const texture = new THREE.VideoTexture(video);
+    texture.minFilter = THREE.LinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.generateMipmaps = false;
+    const material = fogMaterial(texture, meta);
+    material.uniforms.sRange.value.fromArray(FOG.meta.sRange || [1, 3]);
+    const mesh = new THREE.Mesh(fogQuad, material);
+    const [u0, v0, u1, v1] = meta.crop;
+    mesh.position.set(u0 + u1 - 1, 1 - (v0 + v1), 0);
+    mesh.scale.set((u1 - u0) * 2, (v1 - v0) * 2, 1);
+    mesh.frustumCulled = false;
+    const film = { key, name, level, video, texture, mesh, meta, failed: false };
+    video.addEventListener('error', () => { film.failed = true; });
+    fogFilms.set(key, film);
+    /* the last few films stay, paused; older ones are let go */
+    while (fogFilms.size > FOG.keep) {
+      const [oldKey, old] = fogFilms.entries().next().value;
+      if (fogActive.some((item) => item.film === old)) break;
+      fogFilms.delete(oldKey);
+      old.video.pause();
+      old.video.removeAttribute('src');
+      old.video.load();
+      old.video.remove();
+      old.texture.dispose();
+      old.mesh.material.dispose();
+    }
+    return film;
+  };
+  const fogCentre = (film) => {
+    const button = fogButtons[film.name];
+    const [u0, v0, u1, v1] = film.meta.crop;
+    if (!button) return [0.5, 0.5];
+    return [Math.min(1, Math.max(0, (button[0] - u0) / (u1 - u0))), Math.min(1, Math.max(0, 1 - (button[1] - v0) / (v1 - v0)))];
+  };
+  const fogSelect = (level, name) => {
+    const current = fogActive.find((item) => item.state === 'in');
+    if (current && current.film.name === name && current.film.level === level) return;
+    if (current) { current.state = 'out'; current.outSeconds = name ? FOG.swapSeconds : FOG.outSeconds; }
+    if (!name) return;
+    const film = fogFilmOf(level, name);
+    /* only one room's fog: a room still thinning away from before goes at once (unless it is this one, coming back) */
+    for (let i = fogActive.length - 1; i >= 0; i -= 1) {
+      const item = fogActive[i];
+      if (item.state === 'out' && item !== current && item.film !== film) { item.film.video.pause(); fogActive.splice(i, 1); }
+    }
+    if (!film || film.failed) return;
+    const back = fogActive.find((item) => item.film === film);
+    if (back) { back.state = 'in'; return; }
+    film.mesh.material.uniforms.centre.value.fromArray(fogCentre(film));
+    fogActive.push({ film, state: 'in', grow: 0, fade: 1 });
+    const played = film.video.play();
+    if (played && played.catch) played.catch(() => {});
+  };
+
+  /* GPU time of the fog's draws (EXT_disjoint_timer_query_webgl2 where the browser gives it), for Live3D.fogStats(). */
+  const fogTimer = { ext: null, gl: null, pending: [], gpu: [], cpu: [], frames: 0 };
+  const fogStats = (reset) => {
+    const avg = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
+    const sorted = fogTimer.gpu.slice().sort((a, b) => a - b);
+    const out = { frames: fogTimer.frames, gpuTimer: !!fogTimer.ext, gpuMsAvg: avg(fogTimer.gpu), gpuMsP95: sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : null, gpuMsMax: sorted.length ? sorted[sorted.length - 1] : null, cpuMsAvg: avg(fogTimer.cpu), active: fogActive.map((item) => item.film.name), canvas: [canvas.width, canvas.height] };
+    if (reset) { fogTimer.gpu = []; fogTimer.cpu = []; fogTimer.frames = 0; }
+    return out;
+  };
+  const timerStart = () => {
+    if (!fogTimer.gl) {
+      fogTimer.gl = renderer.getContext();
+      fogTimer.ext = fogTimer.gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    }
+    const { gl, ext } = fogTimer;
+    fogTimer.pending = fogTimer.pending.filter((query) => {
+      if (!gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) return true;
+      if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) fogTimer.gpu.push(gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(query);
+      return false;
+    });
+    if (fogTimer.gpu.length > 600) fogTimer.gpu.splice(0, fogTimer.gpu.length - 600);
+    if (!ext || fogTimer.pending.length > 8) return null;
+    const query = gl.createQuery();
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
+    return query;
+  };
+  const timerEnd = (query) => {
+    if (!query) return;
+    fogTimer.gl.endQuery(fogTimer.ext.TIME_ELAPSED_EXT);
+    fogTimer.pending.push(query);
+  };
+
   let planLevel = null;
   let planRect = null;
   let mistOn = false;
   const showPlan = (level, rect, rooms) => {
+    if (fogLevel !== null && fogLevel !== level) fogSelect(level, null);
     planLevel = level;
     planRect = rect;
-    if (planShift[level] === null && rooms) fitPlan(level, rooms);
+    fogLevel = level;
+    if (rooms) rooms.forEach((room) => { if (room.button) fogButtons[room.name] = room.button; });
+    fogMeta();
   };
+  /* want: room name -> weight (0.95 picked, 0.8 pointed at or named by the guide). Only the strongest gets fog. */
+  let fogWant = null;
   const setRooms = (level, want) => {
-    if (!table) return;
-    const list = roomsOf(level);
-    list.forEach((mist, name) => { mist.userData.want = want[name] || 0; });
+    let best = null;
+    Object.keys(want || {}).forEach((name) => { if (want[name] > 0 && (!best || want[name] > want[best])) best = name; });
+    fogWant = { level, name: best };
+    if (FOG.meta) fogSelect(level, best);
+    else if (best) fogMeta().then(() => { if (fogWant && fogWant.name === best) fogSelect(level, best); });
   };
   let lastMist = 0;
-  /* One frame of the plan's mist; false once nothing is lit or fading. */
+  /* One frame of the plan's fog; false once nothing is selected or thinning away (the film is paused then). */
   const drawPlan = (now) => {
-    if (!renderer || !table || planLevel === null || !planRect) return false;
+    if (!renderer || planLevel === null || !planRect) return false;
     const dt = Math.min((now - (lastMist || now)) / 1000, 0.1);
     lastMist = now;
-    const list = roomsOf(planLevel);
-    let busy = false;
-    list.forEach((mist) => {
-      const u = mist.userData.uniforms;
-      const want = mist.userData.want || 0;
-      if (want > 0) u.opacity.value += Math.sign(want - u.opacity.value) * Math.min(Math.abs(want - u.opacity.value), dt / 0.25);
-      else if (u.opacity.value > 0) u.opacity.value = Math.max(0, u.opacity.value - dt / 0.25);
-      if (u.opacity.value > 0 || want > 0) busy = true;
-    });
-    placeOver(planRect, MIST_RATIO);
+    for (let i = fogActive.length - 1; i >= 0; i -= 1) {
+      const item = fogActive[i];
+      const { video } = item.film;
+      if (item.film.failed || item.film.level !== planLevel) { video.pause(); fogActive.splice(i, 1); continue; }
+      const ready = video.readyState >= 2;
+      if (item.state === 'in') {
+        if (ready) item.grow = Math.min(1, item.grow + dt / FOG.inSeconds);
+        item.fade = Math.min(1, item.fade + dt / FOG.swapSeconds);
+      } else {
+        item.fade = Math.max(0, item.fade - dt / (item.outSeconds || FOG.outSeconds));
+        if (item.fade <= 0 || !ready) { video.pause(); fogActive.splice(i, 1); continue; }
+      }
+      const u = item.film.mesh.material.uniforms;
+      u.grow.value = item.grow;
+      u.fade.value = item.fade;
+    }
+    const busy = fogActive.length > 0;
+    const shown = fogActive.filter((item) => item.film.video.readyState >= 2);
+    const t0 = performance.now();
+    placeOver(planRect, Math.min(MIST_RATIO, 1400 / Math.max(1, planRect.w)));
     renderer.setRenderTarget(null);
     renderer.clear(true, true, true);
     if (!busy) { mistOn = false; return false; }
     mistOn = true;
-    ROOM_SWIRL.time.value = now / 1000;
-    const cam = posePlan(planLevel);
-    const floor = floors[planLevel];
-    planClip[0].constant = floorTop(planLevel) + 2.3;
-    const shown = [];
-    scene.children.forEach((item) => { shown.push([item, item.visible]); });
-    floors.forEach((item) => { shown.push([item.root, item.root.visible]); item.root.visible = item === floor; });
-    shown.push([roofRoot, roofRoot.visible]);
-    roofRoot.visible = false;
-    siteRoot.visible = planLevel === 0;
-    depthOf.forEach((material) => { material.clippingPlanes = planClip; });
-    renderer.render(scene, cam);
-    depthOf.forEach((material) => { material.clippingPlanes = null; });
-    shown.forEach(([item, visible]) => { item.visible = visible; });
-    siteRoot.visible = true;
-    const mists = new THREE.Scene();
-    list.forEach((mist) => { if (mist.userData.uniforms.opacity.value > 0) mists.add(mist); });
-    renderer.render(mists, cam);
-    list.forEach((mist) => { if (mist.parent) mist.parent.remove(mist); });
+    if (shown.length) {
+      shown.forEach((item) => fogScene.add(item.film.mesh));
+      const query = timerStart();
+      renderer.render(fogScene, fogCamera);
+      timerEnd(query);
+      shown.forEach((item) => fogScene.remove(item.film.mesh));
+      fogTimer.cpu.push(performance.now() - t0);
+      if (fogTimer.cpu.length > 600) fogTimer.cpu.shift();
+      fogTimer.frames += 1;
+    }
     return true;
   };
-  const hidePlan = () => { planLevel = null; planRect = null; mistOn = false; clearAll(); };
-  /* The plan's mist drawn once, unseen, per floor (prepare): its first draw builds the clipped walls' and the mist's GPU
-     programs, a third of a second here, which stopped the page the first time a room was pointed at. */
-  function warmPlan(level) {
-    return () => {
-      if (!renderer || !table) return;
-      const list = roomsOf(level);
-      list.forEach((mist) => { mist.userData.uniforms.opacity.value = 0.001; });
-      planLevel = level;
-      planRect = { x: 0, y: 0, w: 160, h: 90 };
-      drawPlan(performance.now());
-      list.forEach((mist) => { mist.userData.uniforms.opacity.value = 0; mist.userData.want = 0; });
-      hidePlan();
-      lastMist = 0;
-    };
-  }
+  const hidePlan = () => {
+    fogActive.splice(0).forEach((item) => item.film.video.pause());
+    planLevel = null; planRect = null; mistOn = false; clearAll();
+  };
 
   /* A stop's camera (walkthrough.js): standing at eye, looking along yaw/pitch (degrees, world: yaw from +z toward +x),
      fov (vertical) and aspect, as the panorama's view is shown. */
@@ -1016,8 +1079,8 @@
   window.Live3D = {
     load, prepare, canvas, bandCanvas, ok: () => !!renderer && !!table,
     drawOrbit, pickOrbit, tipOf, clear: clearAll,
-    showPlan, setRooms, drawPlan, hidePlan, fitPlan, mistOn: () => mistOn,
+    showPlan, setRooms, drawPlan, hidePlan, fitPlan, mistOn: () => mistOn, fogStats,
     setStopCamera, projectStop,
-    debug: { scene, floors, orbitCamera, posePlan, planShift, GLOW },
+    debug: { scene, floors, orbitCamera, posePlan, planShift, GLOW, roomShapes },
   };
 })();

@@ -1422,8 +1422,8 @@
   let pickedRoom = null;
   /* The rooms the guide names while he talks over the plan (guide.js), lit like a pointed-at room. */
   let guideLit = [];
-  /* The lit room fills with the live site's gold mist, drawn live in the plan's 3D (live3d.js; tour.js paintRooms: 0.8
-     pointed at, 0.95 picked). */
+  /* The lit room fills with fog (live3d.js: the room's pre-rendered fog film; 0.8 pointed at, 0.95 picked; only the
+     strongest room gets fog, one room at a time, 2026-12-19). */
   const paintRooms = () => {
     const want = {};
     planRooms.forEach((entry) => {
