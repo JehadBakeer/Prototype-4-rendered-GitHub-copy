@@ -563,3 +563,6 @@ html.small .tour-door::before { width: 8px; height: 8px; }
 html[dir="rtl"] .wx-room-ctrls { direction: ltr; }
 html[dir="rtl"] .wx-room-ctrls .wx-flip svg { transform: none; }
 html[dir="rtl"] .wx-room-ctrls .wx-step span { direction: rtl; }
+/* tablets too: a size between the computer's and the phone's */
+html.touch:not(.small) .tour-door, html.touch:not(.small)[lang="ar"] .tour-door { min-height: 36px; padding: 0 14px 0 11px; gap: 8px; font-size: 14px; border-width: 1.5px; background: rgba(36, 52, 60, 0.84); }
+html.touch:not(.small) .tour-door::before { width: 9px; height: 9px; }
